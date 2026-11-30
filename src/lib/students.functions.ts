@@ -187,8 +187,8 @@ export const studentPing = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const sb = await admin();
     const stamp = new Date().toISOString();
-    const { data: row } = await sb.from("registered_students").update({ session_seen_at: stamp, last_ping_at: stamp, ...(data.client ? { client_kind: data.client.kind, client_version: data.client.version } : {}) }).eq("student_code", data.id.toUpperCase()).eq("session_token", data.token).select("id").maybeSingle();
-    return { active: !!row };
+    const { data: row } = await sb.from("registered_students").update({ session_seen_at: stamp, last_ping_at: stamp, ...(data.client ? { client_kind: data.client.kind, client_version: data.client.version } : {}) }).eq("student_code", data.id.toUpperCase()).eq("session_token", data.token).select("id,web_bypass_until").maybeSingle();
+    return { active: !!row, webBypassUntil: row?.web_bypass_until ?? null };
   });
 
 export const studentSignOut = createServerFn({ method: "POST" })

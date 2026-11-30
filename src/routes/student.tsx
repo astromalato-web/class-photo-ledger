@@ -123,6 +123,19 @@ function StudentPage() {
     return () => clearInterval(t);
   }, [student?.id, student?.sessionToken, mode]);
   const [bypassTick, setBypassTick] = useState(0);
+  /* The phone bypass is only honoured after the server confirms the current grant on each exam entry, so revocations apply at once. */
+  const [bypassVerified, setBypassVerified] = useState(false);
+  useEffect(() => {
+    setBypassVerified(false);
+    if (mode !== "exam" || !webExamBlocked || !student?.sessionToken) return;
+    let live = true;
+    ping({ data: { id: student.id, token: student.sessionToken, client: currentClient() } }).then((r) => {
+      if (!live) return;
+      writeBypass(student.id, r.active ? r.webBypassUntil : null);
+      setBypassVerified(true); setBypassTick((n) => n + 1);
+    }).catch(() => { if (live) { writeBypass(student.id, null); setBypassVerified(true); } });
+    return () => { live = false; };
+  }, [mode, webExamBlocked, student?.id, student?.sessionToken]);
 
   if (!student) return (
     <Shell title="Student Portal" subtitle="Register once with a live photo, then sign in with your student ID and passcode" help>
@@ -147,7 +160,7 @@ function StudentPage() {
     </Shell>
   );
   if (mode === "exam" && inTelegram) return <TelegramBlock onBack={() => { setMode("home"); setQuizId(null); }} />;
-  if (mode === "exam" && webExamBlocked && !(bypassTick >= 0 && hasBypass(student.id))) return <AppRequiredBlock student={student} studentId={student.id} onUnlocked={() => setBypassTick((n) => n + 1)} onBack={() => { setMode("home"); setQuizId(null); }} />;
+  if (mode === "exam" && webExamBlocked && !(bypassTick >= 0 && bypassVerified && hasBypass(student.id))) return <AppRequiredBlock student={student} studentId={student.id} onUnlocked={() => setBypassTick((n) => n + 1)} onBack={() => { setMode("home"); setQuizId(null); }} />;
   if (mode === "exam") return <Exam student={student} quizId={quizId} onExit={() => { setMode("home"); setQuizId(null); }} onReauth={() => { activeTokenRef.current = undefined; clearStoredSession(); setStudent(null); setMode("home"); setQuizId(null); setGate("login"); setNotice("Sign in again with your ID and passcode — your answers are saved on this device."); }} />;
   const first = student.name.split(" ")[0];
   return (
