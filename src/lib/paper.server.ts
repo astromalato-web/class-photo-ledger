@@ -6,8 +6,8 @@ import { createLovableAiGatewayRunIdFetch } from "@/lib/ai/run-id.server";
 import { normalizeScanned, readGiven, type ScannedQuestion } from "@/lib/paper";
 
 const GATEWAY = "https://ai.gateway.lovable.dev/v1";
-// GPT-5 Mini keeps LaTeX and diagram reading while cutting token costs on full-length papers.
-const MODEL = "openai/gpt-5-mini";
+// GPT-5.6 Terra (GPT-5 Mini replacement) keeps LaTeX and diagram reading at low token cost for full-length papers.
+const MODEL = "openai/gpt-5.6-terra";
 
 const INSTRUCTIONS = `You read school multiple-choice exam papers (Grade 12, Ethiopia) and copy their questions exactly.
 Extract EVERY question in the exact order it appears, never skipping or merging questions.
