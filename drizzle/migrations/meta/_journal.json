@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796005228967,
+      "tag": "0000_exam_platform_full_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796005521489,
+      "tag": "0001_room_codes_quiz_controls_marks",
+      "breakpoints": true
+    }
+  ]
+}

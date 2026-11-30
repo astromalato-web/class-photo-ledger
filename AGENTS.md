@@ -28,3 +28,16 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- All data (roster, registered students, exams, attempts, alerts, results, staff passwords, class tests, bot) lives in `public` tables with every PUBLIC/anon/authenticated privilege revoked; only server functions using the admin client reach them, because there is no user auth.
+- Staff access is checked server-side per call: `IT_ADMIN_PASSCODE`, and `staff_credentials` rows override `DIRECTOR_PASSCODE`/`TEACHER_PASSCODE` (`teacher:<id>` per teacher). Verified PINs stay in component memory only.
+- Students sign in with ID + result passcode (SHA-256 `hashResultPin`, caller-scoped `bh_pin_guard` lockout) plus their own section's 4-digit room code (`exam_settings.room_codes`); a same-device token resume skips both and replaces `session_token` for one active device.
+- Registration matches `school_roster` canonical names (one per roster ID), needs the IT Admin `registration_code`, a JPEG and face-check quotas in `exam_events`; photos sit in the private `student-photos` bucket.
+- Screens poll server state every few seconds; exam attempts keep personal deadlines; time, pause, award, reset and submission changes go through service-role-only RPCs so they are atomic.
+- Auto open/close runs `apply_exam_schedule` on reads and from a minute cron armed only while Auto has a future close; silent devices freeze after 60 s (`DISCONNECT_GRACE_SEC`), which must stay above twice the 25 s large-cohort heartbeat.
+- Cohort size (`exam_settings.expected_concurrency`, NULL=All) drives `syncPlan`: 60+ uses 25 s heartbeats with per-tick jitter; heartbeats yield to in-flight saves so submissions go first.
+- Removal archives instead of deleting marks (rounds, alerts, banks); IT Admin "Delete" is the only hard delete. Batch labels use `academicYear()`.
+- Class tests: entry window enforced by a DB trigger; `selected_codes` (NULL = whole sections) limits makeup tests; `bonus_questions` count as correct in `quizScore`; retake deletes one attempt and grants entry permission; extensions use `quiz_extend_time`.
+- Teacher marks table merges Director exam papers, class quizzes and hand-recorded `teacher_tests`/`teacher_test_marks` (numbered Test 1… by date); Excel files are built in the browser from the teacher's own returned data, never a public download endpoint.
+- Emergency web exam access (`registered_students.web_bypass_until`) is granted only by a staff passcode on the student's phone, logged in `exam_events`, and keeps every exam protection on.
+- Vercel only proxies to the Lovable-published site (`vercel.json`); Cloud server keys can't leave Lovable.

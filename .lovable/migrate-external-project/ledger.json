@@ -1,0 +1,15 @@
+{
+ "source": "code-archive (seamless-site-keeper-main.zip, Lovable TanStack project) + 16 CSV table exports + 108 photo zips (duplicates merged to 106 unique photos)",
+ "capabilities": [
+  {"capability": "code", "source": "src/, public/, android-app/, vercel.json", "outcome": "migrate", "status": "verified", "next_action": "none"},
+  {"capability": "schema", "source": "drizzle/migrations 0000-0007", "outcome": "migrate", "status": "verified", "next_action": "applied as one migration"},
+  {"capability": "records", "source": "CSV exports", "outcome": "migrate", "status": "verified", "next_action": "116 roster, 106 students (all with PIN hashes), 8 papers, 2 class tests, 38 test attempts, 49 alerts, 3135 bot messages, settings imported; session tokens dropped (students just sign in again)"},
+  {"capability": "staff_credentials", "source": "staff_credentials export", "outcome": "skip", "status": "verified", "next_action": "credential file not imported; staff passwords come from the secure DIRECTOR/TEACHER/IT_ADMIN passcode secrets"},
+  {"capability": "storage: student-photos, question-figures", "source": "students-photo.zip", "outcome": "migrate", "status": "verified", "next_action": "106 of 106 photos uploaded; no question figures referenced"},
+  {"capability": "auth identities", "source": "none (staff passcodes, student ID + PIN hash)", "outcome": "not_applicable", "status": "verified", "next_action": "none"},
+  {"capability": "secrets", "source": "DIRECTOR_PASSCODE, TEACHER_PASSCODE, IT_ADMIN_PASSCODE, TELEGRAM_BOT_TOKEN", "outcome": "migrate", "status": "pending", "next_action": "user enters values in secure form"},
+  {"capability": "schedule: auto open/close", "source": "pg_cron in migration", "outcome": "migrate", "status": "verified", "next_action": "armed by trigger only while Auto is on"},
+  {"capability": "telegram webhook", "source": "/api/public/telegram/webhook", "outcome": "preserve", "status": "pending", "next_action": "re-register webhook after publish with bot token"},
+  {"capability": "cutover", "source": "vercel.json proxy", "outcome": "preserve", "status": "pending", "next_action": "point vercel proxy at this project's published URL after publish"}
+ ]
+}
