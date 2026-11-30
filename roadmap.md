@@ -7,5 +7,5 @@
 - [x] IT Admin Live Sign-in Monitor and cohort speed optimizer (20/40/60/80/All)
 - [x] Unified teacher marks table with section tabs, Test 1… columns, Add Test, multi-test Excel with total/average
 - [x] Paper scanner on GPT-5 Mini
-- [ ] Staff passwords (Director, Teacher, IT Admin) — waiting for the user to enter them securely
-- [ ] Telegram bot token, then publish and re-point the bot webhook and Vercel proxy at the new live address — waiting on the user
+- [x] Staff passwords and Telegram bot token saved
+- [ ] Publish and re-point the bot webhook and Vercel proxy at the new live address — waiting on the user
