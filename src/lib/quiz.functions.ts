@@ -6,7 +6,7 @@ import { shuffle } from "@/lib/identity";
 import { groupByPassage } from "@/lib/paper";
 import { syncPlan } from "@/lib/room-rules";
 import { canTakeQuiz, classLabel, quizScore, QUIZ_EXTEND_MINUTES, quizShouldBlock, QUIZ_MAX_MINUTES, QUIZ_MIN_MINUTES, QUIZ_MAX_QUESTIONS, QUIZ_ENTRY_SECONDS, quizEntryState } from "@/lib/quiz-rules";
-import { teacher, student, figureLinks, validateRoomEntry, type Question } from "@/lib/exam.functions";
+import { teacher, student, requireExamDevice, figureLinks, validateRoomEntry, type Question } from "@/lib/exam.functions";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -284,6 +284,7 @@ export const studentQuizOpen = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => who.extend({ quizId: z.string().uuid(), room: z.string().max(4).optional() }).parse(d))
   .handler(async ({ data }) => {
     const st = await student(data);
+    requireExamDevice(st);
     const q = await quizFor(st, data.quizId);
     const sb = await admin();
     await settle([q]);
@@ -309,6 +310,7 @@ export const studentQuizSync = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data }) => {
     const st = await student(data);
+    requireExamDevice(st);
     const q = await quizFor(st, data.quizId);
     const sb = await admin();
     const { data: a } = await sb.from("quiz_attempts").select("*").eq("quiz_id", q.id).eq("student_code", st.student_code).maybeSingle();

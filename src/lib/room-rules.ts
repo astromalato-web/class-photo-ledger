@@ -77,3 +77,7 @@ export function clientInfo(ua: string, standalone = false): { kind: string; vers
   if (standalone) return { kind: "iPhone App", version: null };
   return { kind: isMobileDevice(ua) ? "Mobile Web" : "Desktop Web", version: null };
 }
+
+/** Phone browsers may only take exams while a staff-granted web permission is still active on the server. */
+export const examDeviceAllowed = (clientKind: string | null | undefined, bypassUntil: string | null | undefined, time = Date.now()) =>
+  clientKind !== "Mobile Web" || webBypassActive(bypassUntil, time);

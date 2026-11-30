@@ -3,7 +3,7 @@ import { z } from "zod";
 import { teacherStream, canTakeStream, teacherCredentialKey, RESULT_PIN, hashResultPin, uploadSubjects, generateStaffPasscode, teacherBankRemovalError, normalizeTeacherLookup } from "@/lib/admin-rules";
 import { canStartExam, personalDeadline, readmitDeadline, remainingSeconds, DISCONNECT_GRACE_SEC, admittedToRoom, activeBankIds, HELP_COOLDOWN_SEC, helpMessage, shouldTouchSession, mergeAnswers } from "@/lib/exam-timing";
 import { normalizeName, requirePasscode, shouldBlock, shuffle, subjectsFor } from "@/lib/identity";
-import { generateRoomCodes, syncPlan, WEB_BYPASS_HOURS, ROOM_SECTIONS, examEntryCodeAccepted, roomCodeManagementAllowed, hashWebPermission, permissionCodeActive } from "@/lib/room-rules";
+import { generateRoomCodes, syncPlan, WEB_BYPASS_HOURS, ROOM_SECTIONS, examEntryCodeAccepted, roomCodeManagementAllowed, examDeviceAllowed, hashWebPermission, permissionCodeActive } from "@/lib/room-rules";
 import { requireAdminPin } from "@/lib/identity";
 import { FIGURE_PATH, MAX_GIVEN, MAX_OPTION, MAX_PASSAGE, MAX_TEXT, MAX_PAPER_PAGES, groupByPassage, bankSaveProblem } from "@/lib/paper";
 
@@ -404,7 +404,7 @@ export const teacherFigureUrls = createServerFn({ method: "POST" })
 /* ---------------- Student exam ---------------- */
 export async function student(who: { name: string; id: string; token: string }) {
   const sb = await admin();
-  const { data } = await sb.from("registered_students").select("id,student_code,full_name,stream,grade,section,face_verified,session_token,session_seen_at").eq("student_code", who.id.toUpperCase()).maybeSingle();
+  const { data } = await sb.from("registered_students").select("id,student_code,full_name,stream,grade,section,face_verified,session_token,session_seen_at,client_kind,web_bypass_until").eq("student_code", who.id.toUpperCase()).maybeSingle();
   if (!data || normalizeName(data.full_name) !== normalizeName(who.name)) throw new Error("Please sign in again.");
   if (!data.face_verified) throw new Error("Your face verification was reset. Please register again.");
   if (data.session_token !== who.token) throw new Error("You were signed in on another device. Please sign in again.");
@@ -412,6 +412,10 @@ export async function student(who: { name: string; id: string; token: string }) 
     await sb.from("registered_students").update({ session_seen_at: now() }).eq("id", data.id);
   }
   return data;
+}
+/** Server-side gate for exam work: phone browsers need an unexpired, unrevoked web permission. */
+export function requireExamDevice(st: { client_kind: string | null; web_bypass_until: string | null }) {
+  if (!examDeviceAllowed(st.client_kind, st.web_bypass_until)) throw new Error("Phone web access for exams is not active. Use the school app or ask staff for permission.");
 }
 const who = z.object({ name: z.string().min(1).max(100), id: z.string().min(3).max(30), token: z.string().uuid() });
 const attemptLeft = (a: { deadline_at: string | null; paused_at: string | null }) => secondsLeft(a.deadline_at, a.paused_at ? Date.parse(a.paused_at) : undefined);
@@ -450,6 +454,7 @@ export const studentExam = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => who.extend({ room: z.string().max(4).optional() }).parse(d))
   .handler(async ({ data }) => {
     const st = await student(data);
+    requireExamDevice(st);
     const { s, bank } = await activeContext(st.stream);
     if (!canTakeStream(st.stream, bank.target_stream)) throw new Error("This exam is not for your stream.");
     const sb = await admin();
@@ -497,6 +502,7 @@ export const studentSync = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data }) => {
     const st = await student(data);
+    requireExamDevice(st);
     const { s, bank } = await activeContext(st.stream);
     if (!canTakeStream(st.stream, bank.target_stream)) throw new Error("This exam is not for your stream.");
     const sb = await admin();
@@ -543,6 +549,7 @@ export const studentFlag = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => who.extend({ questionId: z.string().max(60), note: z.string().max(300).optional() }).parse(d))
   .handler(async ({ data }) => {
     const st = await student(data);
+    requireExamDevice(st);
     const { s, bank } = await activeContext(st.stream);
     const q = bank.questions.find((x) => x.id === data.questionId);
     if (!q) throw new Error("Question not found.");
@@ -559,6 +566,7 @@ export const studentHelp = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => who.extend({ question: z.number().int().min(1).max(1000).optional() }).parse(d))
   .handler(async ({ data }) => {
     const st = await student(data);
+    requireExamDevice(st);
     const { s, bank } = await activeContext(st.stream);
     const sb = await admin();
     const { data: att } = await sb.from("exam_attempts").select("id,status").eq("round", s.current_round).eq("bank_id", bank.id).eq("student_code", st.student_code).maybeSingle();

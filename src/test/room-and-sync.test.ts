@@ -82,3 +82,14 @@ describe("live sign-in monitor", () => {
     expect(clientInfo("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120").kind).toBe("Desktop Web");
   });
 });
+
+import { examDeviceAllowed } from "@/lib/room-rules";
+describe("examDeviceAllowed", () => {
+  const t = Date.parse("2026-11-30T12:00:00Z");
+  it("blocks phone browsers without active server permission", () => {
+    expect(examDeviceAllowed("Mobile Web", null, t)).toBe(false);
+    expect(examDeviceAllowed("Mobile Web", "2026-11-30T11:00:00Z", t)).toBe(false);
+    expect(examDeviceAllowed("Mobile Web", "2026-11-30T13:00:00Z", t)).toBe(true);
+    expect(examDeviceAllowed("Android App", null, t)).toBe(true);
+  });
+});

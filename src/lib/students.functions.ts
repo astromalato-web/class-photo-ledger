@@ -92,8 +92,12 @@ export const registerStudent = createServerFn({ method: "POST" })
     const { data: roster, error: rosterError } = await sb.from("school_roster").select("*").eq("kind", "student");
     if (rosterError) throw new Error("Could not check the school list. Please try again.");
     const record = requireRosterName(roster ?? [], data.fullName);
-    const { data: existing } = await sb.from("registered_students").select("id,face_verified,photo_path").eq("roster_id", record.id).maybeSingle();
+    const { data: existing } = await sb.from("registered_students").select("id,face_verified,photo_path,student_code,results_pin_hash").eq("roster_id", record.id).maybeSingle();
     if (!canReplaceFace(existing)) throw new Error("You are already registered. Please sign in or contact IT Admin for your ID.");
+    // Re-registering after a face reset proves ownership with the student's existing result passcode.
+    if (existing?.results_pin_hash && (await hashResultPin(existing.student_code, data.resultPin)) !== existing.results_pin_hash) {
+      throw new Error("To register again, enter your existing result passcode. Ask IT Admin to reset it if you forgot it.");
+    }
     const section = record.section.toUpperCase();
     const encoded = data.photo.split(",")[1];
     if (!encoded) throw new Error("Please retake your photo.");
