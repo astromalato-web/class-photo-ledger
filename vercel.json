@@ -5,7 +5,7 @@
   "buildCommand": "mkdir -p vercel-proxy && echo ok > vercel-proxy/.keep",
   "outputDirectory": "vercel-proxy",
   "rewrites": [
-    { "source": "/", "destination": "https://seamless-site-keeper.lovable.app/" },
-    { "source": "/:path*", "destination": "https://seamless-site-keeper.lovable.app/:path*" }
+    { "source": "/", "destination": "https://class-photo-ledger.lovable.app/" },
+    { "source": "/:path*", "destination": "https://class-photo-ledger.lovable.app/:path*" }
   ]
 }
