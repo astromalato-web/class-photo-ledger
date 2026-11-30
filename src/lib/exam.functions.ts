@@ -3,7 +3,7 @@ import { z } from "zod";
 import { teacherStream, canTakeStream, teacherCredentialKey, RESULT_PIN, hashResultPin, uploadSubjects, generateStaffPasscode, teacherBankRemovalError, normalizeTeacherLookup } from "@/lib/admin-rules";
 import { canStartExam, personalDeadline, readmitDeadline, remainingSeconds, DISCONNECT_GRACE_SEC, admittedToRoom, activeBankIds, HELP_COOLDOWN_SEC, helpMessage, shouldTouchSession, mergeAnswers } from "@/lib/exam-timing";
 import { normalizeName, requirePasscode, shouldBlock, shuffle, subjectsFor } from "@/lib/identity";
-import { generateRoomCodes, syncPlan, WEB_BYPASS_HOURS, ROOM_SECTIONS } from "@/lib/room-rules";
+import { generateRoomCodes, syncPlan, WEB_BYPASS_HOURS, ROOM_SECTIONS, examEntryCodeAccepted, roomCodeManagementAllowed, hashWebPermission, permissionCodeActive } from "@/lib/room-rules";
 import { requireAdminPin } from "@/lib/identity";
 import { FIGURE_PATH, MAX_GIVEN, MAX_OPTION, MAX_PASSAGE, MAX_TEXT, MAX_PAPER_PAGES, groupByPassage, bankSaveProblem } from "@/lib/paper";
 
@@ -439,8 +439,15 @@ async function finalize(attemptId: string, answers: Record<string, number>, stat
   if (error) throw new Error("Your submission could not be saved. Please retry.");
 }
 
+export async function validateRoomEntry(st: { grade: string; section: string }, room: string | undefined, hasAttempt: boolean) {
+  const sb = await admin();
+  const { data: cfg } = await sb.from("exam_settings").select("room_codes").eq("id", 1).maybeSingle();
+  if (!examEntryCodeAccepted((cfg?.room_codes ?? {}) as Record<string, string>, `${st.grade}${st.section}`, room, hasAttempt)) {
+    throw new Error(room ? "Wrong room code for your section. Try again." : "Enter your section's 4-digit room code.");
+  }
+}
 export const studentExam = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => who.parse(d))
+  .inputValidator((d: unknown) => who.extend({ room: z.string().max(4).optional() }).parse(d))
   .handler(async ({ data }) => {
     const st = await student(data);
     const { s, bank } = await activeContext(st.stream);
@@ -451,6 +458,7 @@ export const studentExam = createServerFn({ method: "POST" })
     if (!att) {
       if (!admittedToRoom(st.student_code, s.selected_student_codes)) throw new Error("You are not selected for this exam room. Wait for the Director to admit your group.");
       if (!canStartExam(s.exam_live, s.scheduled_start, s.scheduled_close)) throw new Error("The exam is not open right now.");
+      await validateRoomEntry(st, data.room, false);
       const ins = await sb.from("exam_attempts").insert({ round: s.current_round, bank_id: bank.id, student_code: st.student_code, practice: s.practice_mode, deadline_at: personalDeadline(now(), s.duration_sec, s.extension_sec), last_seen_at: now() }).select("*").single();
       if (ins.error) {
         if (ins.error.code !== "23505") throw new Error("Could not start the exam.");
@@ -769,6 +777,7 @@ async function sectionList() {
 export const staffRoomCodes = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ auth: staffAuth, regenerate: z.string().regex(/^(all|\d{1,2}[A-Z]{1,2})$/).optional() }).parse(d))
   .handler(async ({ data }) => {
+    if (!roomCodeManagementAllowed(data.auth.role)) throw new Error("Room codes are managed by IT Admin only.");
     await checkStaff(data.auth);
     const sb = await admin();
     const { data: row } = await sb.from("exam_settings").select("room_codes").eq("id", 1).single();
@@ -811,4 +820,43 @@ export const staffUnlockWebExam = createServerFn({ method: "POST" })
     await sb.from("registered_students").update({ web_bypass_until: until }).eq("id", st.id);
     await sb.from("exam_events").insert({ kind: "web_unlock", student_code: code, message: `${st.full_name} was given emergency web exam access on this phone (${WEB_BYPASS_HOURS}h)` });
     return { ok: true, studentId: code, until };
+  });
+
+
+/** IT Admin gives one student an expiring, one-use code without sharing a staff password. */
+export const adminIssueWebPermission = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ passcode: pass, studentId: z.string().min(3).max(30), revoke: z.boolean().optional() }).parse(d))
+  .handler(async ({ data }) => {
+    requireAdminPin(data.passcode, process.env["IT_ADMIN_PASSCODE"]);
+    const sb = await admin();
+    const id = data.studentId.toUpperCase();
+    const code = String(100000 + ((crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) % 900000));
+    const expires = new Date(Date.now() + 30 * 60_000).toISOString();
+    const patch = data.revoke ? { web_permission_hash: null, web_permission_expires_at: null, web_bypass_until: null }
+      : { web_permission_hash: await hashWebPermission(id, code), web_permission_expires_at: expires };
+    const { data: st, error } = await sb.from("registered_students").update(patch).eq("student_code", id).select("student_code,full_name").maybeSingle();
+    if (error || !st) throw new Error("Student not found or permission could not be saved.");
+    await sb.from("exam_events").insert({ kind: "web_permission", student_code: id, message: data.revoke ? "IT Admin revoked phone web access" : "IT Admin issued a one-use phone permission code", dismissed_at: now() });
+    return { studentId: id, name: st.full_name, code: data.revoke ? null : code, expires: data.revoke ? null : expires };
+  });
+
+export const studentUseWebPermission = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => who.extend({ code: z.string().regex(/^\d{6}$/) }).parse(d))
+  .handler(async ({ data }) => {
+    const st = await student(data);
+    const sb = await admin();
+    const since = new Date(Date.now() - 15 * 60_000).toISOString();
+    const { count } = await sb.from("exam_events").select("id", { count: "exact", head: true }).eq("kind", "web_permission_fail").eq("student_code", st.student_code).gte("created_at", since);
+    if ((count ?? 0) >= 5) throw new Error("Too many wrong permission codes. Wait 15 minutes.");
+    const hash = await hashWebPermission(st.student_code, data.code);
+    const { data: permission } = await sb.from("registered_students").select("web_permission_hash,web_permission_expires_at").eq("id", st.id).maybeSingle();
+    if (permission?.web_permission_hash !== hash || !permissionCodeActive(permission.web_permission_expires_at)) {
+      await sb.from("exam_events").insert({ kind: "web_permission_fail", student_code: st.student_code, message: "Invalid phone permission code", dismissed_at: now() });
+      throw new Error("Permission code is wrong, expired or already used. Ask IT Admin.");
+    }
+    const until = new Date(Date.now() + WEB_BYPASS_HOURS * 3600_000).toISOString();
+    const { data: redeemed, error } = await sb.from("registered_students").update({ web_bypass_until: until, web_permission_hash: null, web_permission_expires_at: null }).eq("id", st.id).eq("session_token", data.token).eq("web_permission_hash", hash).gt("web_permission_expires_at", now()).select("id").maybeSingle();
+    if (error || !redeemed) throw new Error("Permission code is expired or already used.");
+    await sb.from("exam_events").insert({ kind: "web_unlock", student_code: st.student_code, message: "Phone web exam access granted using IT Admin permission code", dismissed_at: now() });
+    return { studentId: st.student_code, until };
   });

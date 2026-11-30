@@ -1,12 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { teacherStream } from "@/lib/admin-rules";
-import { readmitDeadline, remainingSeconds, mergeAnswers } from "@/lib/exam-timing";
+import { readmitDeadline, remainingSeconds, mergeAnswers, HELP_COOLDOWN_SEC } from "@/lib/exam-timing";
 import { shuffle } from "@/lib/identity";
 import { groupByPassage } from "@/lib/paper";
 import { syncPlan } from "@/lib/room-rules";
 import { canTakeQuiz, classLabel, quizScore, QUIZ_EXTEND_MINUTES, quizShouldBlock, QUIZ_MAX_MINUTES, QUIZ_MIN_MINUTES, QUIZ_MAX_QUESTIONS, QUIZ_ENTRY_SECONDS, quizEntryState } from "@/lib/quiz-rules";
-import { teacher, student, figureLinks, type Question } from "@/lib/exam.functions";
+import { teacher, student, figureLinks, validateRoomEntry, type Question } from "@/lib/exam.functions";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -59,12 +59,14 @@ export const teacherQuizzes = createServerFn({ method: "POST" })
     const { data: attempts } = list.length ? await sb.from("quiz_attempts").select("*").in("quiz_id", list.map((q) => q.id)) : { data: [] };
     const { data: people } = await sb.from("registered_students").select("student_code,full_name,grade,section,stream").eq("stream", stream).eq("face_verified", true);
     const { data: permissions } = list.length ? await sb.from("quiz_entry_permissions").select("quiz_id,student_code").in("quiz_id", list.map((q) => q.id)) : { data: [] };
+    const { data: requests } = list.length ? await sb.from("quiz_requests").select("*").in("quiz_id", list.map((q) => q.id)).is("dismissed_at", null).order("created_at", { ascending: false }) : { data: [] };
     const who = new Map((people ?? []).map((p) => [p.student_code, p]));
     const sections = [...new Set((roster ?? []).filter((r) => r.section).map((r) => classLabel(r.grade, r.section)))].sort();
     return {
       stream, sections,
       students: (people ?? []).map((p) => ({ code: p.student_code, name: p.full_name, section: classLabel(p.grade, p.section) })).sort((a, b) => a.section.localeCompare(b.section) || a.name.localeCompare(b.name)),
       quizzes: list.map((q) => ({
+        requests: (requests ?? []).filter((r) => r.quiz_id === q.id),
         selectedCount: q.selected_codes?.length ?? null,
         bonus: q.bonus_questions,
         questions: qs(q).map((x, i) => {
@@ -279,7 +281,7 @@ async function paperOf(q: Quiz, code: string) {
 }
 
 export const studentQuizOpen = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => who.extend({ quizId: z.string().uuid() }).parse(d))
+  .inputValidator((d: unknown) => who.extend({ quizId: z.string().uuid(), room: z.string().max(4).optional() }).parse(d))
   .handler(async ({ data }) => {
     const st = await student(data);
     const q = await quizFor(st, data.quizId);
@@ -288,6 +290,7 @@ export const studentQuizOpen = createServerFn({ method: "POST" })
     let { data: a } = await sb.from("quiz_attempts").select("*").eq("quiz_id", q.id).eq("student_code", st.student_code).maybeSingle();
     if (!a) {
       if (q.status !== "live") throw new Error("This quiz is closed.");
+      await validateRoomEntry(st, data.room, false);
       const ins = await sb.from("quiz_attempts").insert({ quiz_id: q.id, student_code: st.student_code, deadline_at: new Date(Date.now() + q.duration_sec * 1000).toISOString(), last_seen_at: now() }).select("*").single();
       if (ins.error) {
         const again = await sb.from("quiz_attempts").select("*").eq("quiz_id", q.id).eq("student_code", st.student_code).single();
@@ -342,4 +345,31 @@ export const studentQuizReview = createServerFn({ method: "POST" })
     const paper = await paperOf(q, st.student_code);
     const correct = Object.fromEntries(qs(q).map((x) => [x.id, x.answer]));
     return { title: q.title, subject: q.subject, score: a.score ?? 0, total: a.total ?? 0, blocked: a.status === "blocked", answers: a.answers as Record<string, number>, correct, paper };
+  });
+
+
+export const studentQuizRequest = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => who.extend({ quizId: z.string().uuid(), kind: z.enum(["help", "flag"]), questionId: z.string().max(60), note: z.string().max(300).optional() }).parse(d))
+  .handler(async ({ data }) => {
+    const st = await student(data);
+    const q = await quizFor(st, data.quizId);
+    const sb = await admin();
+    const { data: a } = await sb.from("quiz_attempts").select("status,deadline_at").eq("quiz_id", q.id).eq("student_code", st.student_code).maybeSingle();
+    if (!a || a.status !== "in_progress" || q.status !== "live" || remainingSeconds(a.deadline_at) <= 0) throw new Error("Requests can only be sent during your test.");
+    const question = qs(q).find((x) => x.id === data.questionId);
+    if (!question) throw new Error("Question not found.");
+    const { data: recent } = await sb.from("quiz_requests").select("id").eq("quiz_id", q.id).eq("student_code", st.student_code).eq("kind", data.kind).gte("created_at", new Date(Date.now() - HELP_COOLDOWN_SEC * 1000).toISOString()).limit(1);
+    if (recent?.length) return { ok: true };
+    const { error } = await sb.from("quiz_requests").insert({ quiz_id: q.id, student_code: st.student_code, kind: data.kind, question_id: question.id, message: `${st.full_name} · ${st.student_code} · ${st.grade}${st.section} · ${data.kind === "help" ? "Help requested" : "Question reported"}: ${question.text.slice(0, 100)}${data.note ? ` — ${data.note}` : ""}` });
+    if (error) throw new Error("Could not send your request.");
+    return { ok: true };
+  });
+
+export const teacherDismissQuizRequest = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ passcode: pass, teacherId: tid, quizId: z.string().uuid(), requestId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const { sb, q } = await ownQuiz(data.passcode, data.teacherId, data.quizId);
+    const { error } = await sb.from("quiz_requests").update({ dismissed_at: now() }).eq("id", data.requestId).eq("quiz_id", q.id);
+    if (error) throw new Error("Could not remove this request.");
+    return { ok: true };
   });

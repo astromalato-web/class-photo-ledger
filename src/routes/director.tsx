@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import * as XLSX from "xlsx";
 import { Power, Megaphone, Timer, Table2, KeyRound, ListChecks, Plus, Radio, UserCheck, AlertTriangle, Layers, Trash2, CalendarDays, Download, Pause, Play, Search, BarChart3, RotateCcw, Trophy, Medal, Award, WifiOff, Wifi, Settings, X, Users, BookOpenCheck, DoorClosed, CheckCircle2, LifeBuoy } from "lucide-react";
-import { RoomCodes } from "@/components/RoomCodes";
 import { Shell, Panel, Toggle, Btn } from "@/components/Shell";
 import { directorDashboard, directorUpdate, directorClock, directorNewRound, directorReadmit, directorChangePassword, directorRemove, directorRemoveBank, directorResetResults, directorStudentTime, directorAwardFlag } from "@/lib/exam.functions";
 import { backOnline } from "@/lib/exam-timing";
@@ -123,7 +122,6 @@ function Console({ pass, onPass }: { pass: string; onPass: (p: string) => void }
           </div>
         </Panel>
 
-        <RoomCodes auth={{ role: "director", passcode: pass }} />
 
         <Panel title="Exam schedule & duration" icon={<CalendarDays className="h-4 w-4" />}>
           <Schedule key={`${s.scheduledStart}-${s.scheduledClose}-${s.durationMin}`} start={s.scheduledStart} duration={s.durationMin} disabled={s.examLive} onSave={(v) => act(() => update({ data: { passcode: pass, ...v } }))} />

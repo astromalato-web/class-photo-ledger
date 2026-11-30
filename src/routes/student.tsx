@@ -12,14 +12,14 @@ import { HEARTBEAT_MS, HELP_COOLDOWN_SEC, ANSWER_SYNC_DEBOUNCE_MS, OFFLINE_FREEZ
 import { enterFullscreen, exitFullscreen, inFullscreen, fullscreenSupported, FULLSCREEN_EVENTS } from "@/lib/fullscreen";
 import { usePublicState } from "@/lib/live";
 import { studentExam, studentSync, studentFlag, studentResults, studentHelp } from "@/lib/exam.functions";
-import { studentQuizOpen, studentQuizSync } from "@/lib/quiz.functions";
+import { studentQuizOpen, studentQuizSync, studentQuizRequest } from "@/lib/quiz.functions";
 import { QUIZ_MAX_WARNINGS } from "@/lib/quiz-rules";
 import { MAX_VIOLATIONS } from "@/lib/identity";
 import { ClassQuizzes } from "@/components/ClassQuizzes";
 import { detectTelegram, detectWebExamBlocked, isInstalledApp, isIosDevice } from "@/lib/telegram-webview";
 import { APP_DOWNLOAD_PATH } from "@/lib/telegram-bot";
 import { registerStudent, loginStudent, studentPing, studentSignOut, type PublicStudent } from "@/lib/students.functions";
-import { staffUnlockWebExam } from "@/lib/exam.functions";
+import { staffUnlockWebExam, studentUseWebPermission } from "@/lib/exam.functions";
 import { clientInfo, webBypassActive, nextHeartbeatDelay, syncPlan } from "@/lib/room-rules";
 
 /* Emergency web access granted on this phone by a teacher/IT Admin passcode, remembered per student. */
@@ -147,7 +147,7 @@ function StudentPage() {
     </Shell>
   );
   if (mode === "exam" && inTelegram) return <TelegramBlock onBack={() => { setMode("home"); setQuizId(null); }} />;
-  if (mode === "exam" && webExamBlocked && !(bypassTick >= 0 && hasBypass(student.id))) return <AppRequiredBlock studentId={student.id} onUnlocked={() => setBypassTick((n) => n + 1)} onBack={() => { setMode("home"); setQuizId(null); }} />;
+  if (mode === "exam" && webExamBlocked && !(bypassTick >= 0 && hasBypass(student.id))) return <AppRequiredBlock student={student} studentId={student.id} onUnlocked={() => setBypassTick((n) => n + 1)} onBack={() => { setMode("home"); setQuizId(null); }} />;
   if (mode === "exam") return <Exam student={student} quizId={quizId} onExit={() => { setMode("home"); setQuizId(null); }} onReauth={() => { activeTokenRef.current = undefined; clearStoredSession(); setStudent(null); setMode("home"); setQuizId(null); setGate("login"); setNotice("Sign in again with your ID and passcode — your answers are saved on this device."); }} />;
   const first = student.name.split(" ")[0];
   return (
@@ -195,10 +195,12 @@ function TelegramBlock({ onBack }: { onBack: () => void }) {
 }
 
 /** Shown instead of the exam on mobile web browsers: phone/tablet users must take exams inside the installed BHSSS Exam app (laptops remain allowed). */
-function AppRequiredBlock({ onBack, studentId, onUnlocked }: { onBack: () => void; studentId: string; onUnlocked: () => void }) {
+function AppRequiredBlock({ onBack, studentId, student, onUnlocked }: { onBack: () => void; studentId: string; student: PublicStudent; onUnlocked: () => void }) {
   const [ios, setIos] = useState(false);
   useEffect(() => { setIos(isIosDevice()); }, []);
   const unlock = useServerFn(staffUnlockWebExam);
+  const usePermission = useServerFn(studentUseWebPermission);
+  const [permission, setPermission] = useState("");
   const [open, setOpen] = useState(false); const [staffPin, setStaffPin] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   return (
     <Shell title="Exam App Required" subtitle="Phones must take exams inside the official BHSSS Exam app" help>
@@ -226,6 +228,16 @@ function AppRequiredBlock({ onBack, studentId, onUnlocked }: { onBack: () => voi
             </a>
           </>
         )}
+        <form className="space-y-2 border-t border-border pt-4 text-left" onSubmit={async (e) => {
+          e.preventDefault(); setErr(""); setBusy(true);
+          try { const r = await usePermission({ data: { name: student.name, id: student.id, token: student.sessionToken ?? "", code: permission } }); writeBypass(r.studentId, r.until); setPermission(""); onUnlocked(); }
+          catch (e2) { setErr(e2 instanceof Error ? e2.message : "Could not grant web access."); } finally { setBusy(false); }
+        }}>
+          <label className="block text-sm font-semibold" htmlFor="phone-permission">Phone web permission code</label>
+          <input id="phone-permission" aria-label="Phone web permission code" className="field font-mono" inputMode="numeric" autoComplete="off" pattern="\d{6}" maxLength={6} value={permission} onChange={(e) => setPermission(e.target.value.replace(/\D/g, ""))} placeholder="6-digit code from IT Admin" required />
+          <Btn className="w-full" disabled={busy || permission.length !== 6}><KeyRound className="h-4 w-4" />Use permission code</Btn>
+          {!open && err && <p role="alert" className="text-xs text-destructive">{err}</p>}
+        </form>
         <div className="rounded-xl border border-border bg-secondary/40 p-3 text-left">
           {!open ? (
             <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center justify-center gap-2 text-sm font-semibold text-primary"><KeyRound className="h-4 w-4" />Teacher / Admin Unlock</button>
@@ -275,7 +287,7 @@ function IosInstallCard({ onClose }: { onClose: () => void }) {
 
 function Login({ onLogin, onBack }: { onLogin: (s: PublicStudent, pin: string) => void; onBack: () => void }) {
   const login = useServerFn(loginStudent);
-  const [pin, setPin] = useState(""); const [id, setId] = useState(""); const [room, setRoom] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const [pin, setPin] = useState(""); const [id, setId] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   return (
     <form className="tile mx-auto max-w-sm space-y-3 text-center" onSubmit={async (e) => {
@@ -286,7 +298,7 @@ function Login({ onLogin, onBack }: { onLogin: (s: PublicStudent, pin: string) =
         const saved = readStoredSession();
         const reuseToken = saved?.token && saved.id.toUpperCase() === id.trim().toUpperCase() ? saved.token : undefined;
         const r = await Promise.race([
-          login({ data: { id, pin, room, client: currentClient(), ...(reuseToken ? { token: reuseToken } : {}) } }),
+          login({ data: { id, pin, client: currentClient(), ...(reuseToken ? { token: reuseToken } : {}) } }),
           new Promise<never>((_, rej) => setTimeout(() => rej(new Error("TIMEOUT")), 15000)),
         ]);
         if (r.ok) { writeBypass(r.student.id, r.webBypassUntil); onLogin(r.student, pin); } else setErr(r.error);
@@ -298,8 +310,6 @@ function Login({ onLogin, onBack }: { onLogin: (s: PublicStudent, pin: string) =
       <h2 className="font-semibold">Student sign in</h2>
       <input className="field font-mono uppercase" placeholder="Student ID e.g. BH-12A-4821" value={id} onChange={(e) => setId(e.target.value)} autoComplete="username" required aria-label="Student ID" />
       <input className="field font-mono tracking-widest" type="password" inputMode="numeric" autoComplete="current-password" pattern="\d{4,6}" maxLength={6} placeholder="Your passcode" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} required aria-label="Passcode" />
-      <input className="field font-mono tracking-widest" inputMode="numeric" autoComplete="off" pattern="\d{4}" maxLength={4} placeholder="Room code (4 digits)" value={room} onChange={(e) => setRoom(e.target.value.replace(/\D/g, ""))} required aria-label="Room code" />
-      <p className="text-xs text-muted-foreground">Your teacher gives each section (12A, 12B, 12C) its own room code.</p>
       {err && <p className="text-xs text-destructive">{err}</p>}
       <Btn className="w-full" disabled={busy}>{busy ? "Checking…" : "Sign in"}</Btn>
       <button type="button" onClick={onBack} className="text-xs text-muted-foreground hover:text-foreground">← Back</button>
@@ -427,10 +437,14 @@ function Exam({ student, onExit, onReauth, quizId = null }: { student: PublicStu
   // A teacher's class quiz uses the same strict exam screen, but with its own questions and a 2-warning limit.
   const isQuiz = !!quizId;
   const maxWarn = isQuiz ? QUIZ_MAX_WARNINGS : MAX_VIOLATIONS;
-  const load = (a: { data: { name: string; id: string; token: string } }): Promise<Paper> => quizId ? loadQuiz({ data: { ...a.data, quizId } }) : loadExam(a);
+  const load = (a: { data: { name: string; id: string; token: string; room?: string } }): Promise<Paper> => quizId ? loadQuiz({ data: { ...a.data, quizId } }) : loadExam(a);
   type SyncIn = { name: string; id: string; token: string; answers: Record<string, number>; current?: number; violation?: "fullscreen" | "focus"; submit?: boolean; connectionLost?: boolean };
   type SyncOut = { pauseReason: string | null; paused: boolean; status: string; violations: number; secondsLeft: number; timeUp: boolean; review?: { score: number; total: number; correct: Record<string, number> } };
   const sync = (a: { data: SyncIn }): Promise<SyncOut> => quizId ? syncQuiz({ data: { ...a.data, quizId } }) : syncExam(a);
+  const quizRequest = useServerFn(studentQuizRequest);
+  const [roomNeeded, setRoomNeeded] = useState(false);
+  const [room, setRoom] = useState("");
+  const [roomBusy, setRoomBusy] = useState(false);
   const flagFn = useServerFn(studentFlag);
   const helpFn = useServerFn(studentHelp);
   const [help, setHelp] = useState<"idle" | "sending" | "sent">("idle");
@@ -558,7 +572,8 @@ function Exam({ student, onExit, onReauth, quizId = null }: { student: PublicStu
     return () => { clearOfflineTimer(); if (debounceRef.current) clearTimeout(debounceRef.current); window.removeEventListener("offline", down); window.removeEventListener("online", up); };
   }, []);
 
-  const openExam = () => load({ data: who }).then((p) => {
+  const openExam = (roomCode?: string) => load({ data: { ...who, ...(roomCode ? { room: roomCode } : {}) } }).then((p) => {
+      setRoomNeeded(false); setRoom("");
       setErr("");
       backupKey.current = `bh-exam-backup-${p.attemptId}`;
       planRef.current = p.sync ?? syncPlan(40);
@@ -575,7 +590,7 @@ function Exam({ student, onExit, onReauth, quizId = null }: { student: PublicStu
       if (!end && hasLocalOnly) setTimeout(() => { void push(); }, 400);
       return p;
     });
-  useEffect(() => { openExam().catch((e) => setErr(e instanceof Error ? e.message : "Could not load the exam.")); }, []);
+  useEffect(() => { openExam().catch((e) => { const msg = e instanceof Error ? e.message : "Could not load the exam."; if (/room code/i.test(msg)) { setRoomNeeded(true); setErr(""); } else setErr(msg); }); }, []);
   // A blocked student waits here; when the Director re-admits them the exam opens again by itself.
   useEffect(() => {
     if (ended !== "blocked") return;
@@ -628,14 +643,14 @@ function Exam({ student, onExit, onReauth, quizId = null }: { student: PublicStu
   const sendFlag = async () => {
     const id = flagFor; if (!id) return;
     setFlagFor(null);
-    try { await flagFn({ data: { ...who, questionId: id, note: flagNote.trim() || undefined } }); setFlagged((f) => new Set(f).add(id)); } catch { setErr("Could not send the flag."); }
+    try { await (quizId ? quizRequest({ data: { ...who, quizId, kind: "flag", questionId: id, ...(flagNote.trim() ? { note: flagNote.trim() } : {}) } }) : flagFn({ data: { ...who, questionId: id, ...(flagNote.trim() ? { note: flagNote.trim() } : {}) } })); setFlagged((f) => new Set(f).add(id)); } catch { setErr("Could not send the flag."); }
     setFlagNote("");
   };
   // One tap tells the Director who needs help (name, ID, class, subject, question). No pop-up, so fullscreen stays on.
   const askHelp = async () => {
     if (help !== "idle") return;
     setHelp("sending");
-    try { await helpFn({ data: { ...who, question: idxRef.current + 1 } }); setHelp("sent"); setTimeout(() => setHelp("idle"), HELP_COOLDOWN_SEC * 1000); }
+    try { await (quizId ? quizRequest({ data: { ...who, quizId, kind: "help", questionId: paper?.paper[idxRef.current]?.id ?? "" } }) : helpFn({ data: { ...who, question: idxRef.current + 1 } })); setHelp("sent"); setTimeout(() => setHelp("idle"), HELP_COOLDOWN_SEC * 1000); }
     catch (e) { setHelp("idle"); setErr(e instanceof Error ? e.message : "Could not send your help request. Raise your hand."); }
   };
 
@@ -668,6 +683,21 @@ function Exam({ student, onExit, onReauth, quizId = null }: { student: PublicStu
       </div>
     </div>
   );
+  if (roomNeeded) return <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <form role="dialog" aria-modal="true" aria-label="Room access code" className="glass w-full max-w-sm space-y-4 p-6" onSubmit={async (e) => {
+      e.preventDefault(); if (roomBusy) return; setRoomBusy(true); setErr("");
+      try { await enterFullscreen(); await openExam(room); }
+      catch (e2) { setErr(e2 instanceof Error ? e2.message : "Could not start the test."); }
+      finally { setRoomBusy(false); }
+    }}>
+      <KeyRound className="h-8 w-8 text-primary" />
+      <h2 className="text-xl font-semibold">Room access code</h2>
+      <p className="text-sm text-muted-foreground">Section {student.grade}{student.section}</p>
+      <input aria-label="Room access code" className="field font-mono text-center text-2xl" inputMode="numeric" autoComplete="off" pattern="\d{4}" maxLength={4} value={room} onChange={(e) => setRoom(e.target.value.replace(/\D/g, ""))} placeholder="4-digit code" required autoFocus />
+      {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+      <div className="flex gap-2"><Btn variant="ghost" disabled={roomBusy} onClick={async () => { await exitFullscreen(); onExit(); }}>Cancel</Btn><Btn className="flex-1" disabled={roomBusy || room.length !== 4}>{roomBusy ? "Checking…" : "Start"}</Btn></div>
+    </form>
+  </div>;
   if (!paper) return <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-4 text-center">{err ? <><p className="text-destructive">{err}</p><Btn onClick={onExit}>Back</Btn></> : <p className="text-muted-foreground">Loading exam…</p>}</div>;
   if (!paper.paper.length) return <div className="flex min-h-screen flex-col items-center justify-center gap-4"><p>This exam has no questions.</p><Btn onClick={onExit}>Back</Btn></div>;
 
@@ -710,10 +740,10 @@ function Exam({ student, onExit, onReauth, quizId = null }: { student: PublicStu
           <span className={`ml-auto flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${violations ? "border-destructive/50 text-destructive" : "border-accent/40 text-accent"}`}><AlertTriangle className="h-3.5 w-3.5" />{violations}/{maxWarn} warnings</span>
           {paper.practice && <span className="rounded-full border border-warning/50 px-2.5 py-1 text-xs text-warning">Practice</span>}
           {paper.given && <Btn variant="ghost" className="px-3" onClick={() => setShowGiven(true)} title="Values, formulas and tables you may use" aria-label="Open the Given sheet"><Calculator className="h-4 w-4 text-primary" /><span>Given</span></Btn>}
-          {!isQuiz && <Btn variant="ghost" className="px-3" disabled={help !== "idle"} onClick={askHelp} title="Ask the Director for help" aria-label="Ask the Director for help"><LifeBuoy className={`h-4 w-4 ${help === "sent" ? "text-accent" : "text-warning"}`} /><span>{help === "sent" ? "Help sent" : help === "sending" ? "Sending…" : "Help"}</span></Btn>}
+          {<Btn variant="ghost" className="px-3" disabled={help !== "idle"} onClick={askHelp} title={isQuiz ? "Ask your teacher for help" : "Ask the Director for help"} aria-label={isQuiz ? "Ask your teacher for help" : "Ask the Director for help"}><LifeBuoy className={`h-4 w-4 ${help === "sent" ? "text-accent" : "text-warning"}`} /><span>{help === "sent" ? "Help sent" : help === "sending" ? "Sending…" : "Help"}</span></Btn>}
           <Btn variant="accent" onClick={() => setAskSubmit(true)}>Submit</Btn>
         </div>
-        {help === "sent" && <p role="status" className="border-t border-border bg-accent/10 px-3 py-1.5 text-center text-xs text-accent">The Director has your name and ID and is coming to help. Stay in your seat — your time keeps running.</p>}
+        {help === "sent" && <p role="status" className="border-t border-border bg-accent/10 px-3 py-1.5 text-center text-xs text-accent">{isQuiz ? "Your teacher" : "The Director"} has your name and ID and your help request. Stay in your seat — your time keeps running.</p>}
         {syncWarning && !offline && !paused && <p role="status" className="border-t border-border bg-warning/10 px-3 py-1.5 text-center text-xs text-warning">Slow or offline connection — keep answering, your choices are saved on this device and will sync automatically.</p>}
         {sessionLost && <div role="alert" className="flex flex-wrap items-center justify-center gap-2 border-t border-border bg-destructive/10 px-3 py-1.5 text-xs text-destructive"><span>Your session changed. Your answers are safely stored on this device.</span><Btn variant="ghost" className="px-2 py-0.5 text-xs" onClick={onReauth}>Sign in again</Btn></div>}
       </div>
@@ -799,7 +829,7 @@ function Exam({ student, onExit, onReauth, quizId = null }: { student: PublicStu
           </div>
           <div className="mt-6 flex flex-wrap gap-2">
             <Btn variant="ghost" disabled={idx === 0} onClick={() => setIdx(idx - 1)}><ChevronLeft className="h-4 w-4" />Prev</Btn>
-            {!isQuiz && <Btn variant="ghost" disabled={flagged.has(cur.id)} onClick={() => setFlagFor(cur.id)}><Flag className={`h-4 w-4 ${flagged.has(cur.id) ? "text-warning" : ""}`} />{flagged.has(cur.id) ? "Reported" : "Report question"}</Btn>}
+            {<Btn variant="ghost" disabled={flagged.has(cur.id)} onClick={() => setFlagFor(cur.id)}><Flag className={`h-4 w-4 ${flagged.has(cur.id) ? "text-warning" : ""}`} />{flagged.has(cur.id) ? "Reported" : "Report question"}</Btn>}
             <Btn className="ml-auto" disabled={idx === paper.paper.length - 1} onClick={() => setIdx(idx + 1)}>Next<ChevronRight className="h-4 w-4" /></Btn>
           </div>
         </div>

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Bot, Users, UserCheck, UserX, Ban, Sparkles, Activity, LifeBuoy, Send, Link2, Save, Search, MessageSquare, LogOut, CheckCircle2, AlertTriangle, ScanFace, Megaphone } from "lucide-react";
+import { Bot, Users, UserCheck, UserX, Ban, Sparkles, Activity, LifeBuoy, Send, Link2, Save, Search, MessageSquare, LogOut, CheckCircle2, AlertTriangle, ScanFace, Megaphone, Trash2 } from "lucide-react";
 import { Btn, Toggle } from "@/components/Shell";
-import { adminBotDashboard, adminBotSaveSettings, adminBotConnect, adminBotBroadcast, adminBotSendTo, adminBotHelpDone, adminBotUnlink } from "@/lib/telegram.functions";
+import { adminBotDashboard, adminBotSaveSettings, adminBotConnect, adminBotBroadcast, adminBotSendTo, adminBotHelpDone, adminBotRemoveHelp, adminBotUnlink } from "@/lib/telegram.functions";
 import { AUDIENCES, type Audience } from "@/lib/telegram-bot";
 
 type Dash = Awaited<ReturnType<typeof adminBotDashboard>>;
@@ -19,6 +19,7 @@ export function TelegramBotPanel({ passcode }: { passcode: string }) {
   const broadcast = useServerFn(adminBotBroadcast);
   const sendTo = useServerFn(adminBotSendTo);
   const helpDone = useServerFn(adminBotHelpDone);
+  const removeHelp = useServerFn(adminBotRemoveHelp);
   const unlink = useServerFn(adminBotUnlink);
   const qc = useQueryClient();
   const key = ["telegram-bot", passcode];
@@ -82,7 +83,7 @@ export function TelegramBotPanel({ passcode }: { passcode: string }) {
       <h3 className="mb-3 flex items-center gap-2 font-semibold"><LifeBuoy className="h-4 w-4 text-destructive" />Help requests from the bot</h3>
       <div className="max-h-80 space-y-2 overflow-y-auto">
         {data.help.map((h) => <div key={h.id} className={`rounded-lg border p-3 text-sm ${h.handled_at ? "border-border opacity-60" : "border-destructive/50 bg-destructive/5"}`}>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><strong className="text-foreground">{h.student ?? h.who}</strong>{h.student && <span>{h.who}</span>}<span>{when(h.created_at)}</span>{h.handled_at && <span className="text-accent">Answered</span>}</div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><strong className="text-foreground">{h.student ?? h.who}</strong>{h.student && <span>{h.who}</span>}<span>{when(h.created_at)}</span>{h.handled_at && <span className="text-accent">Answered</span>}<Btn variant="ghost" className="ml-auto h-8 w-8 p-0" title="Remove help message" aria-label={`Remove help message from ${h.student ?? h.who}`} disabled={busy} onClick={() => run(() => removeHelp({ data: { passcode, helpId: h.id } }), "Help message removed from inbox.")}><Trash2 className="h-4 w-4 text-destructive" /></Btn></div>
           <p className="mt-1 whitespace-pre-wrap break-words">{h.text}</p>
           {!h.handled_at && <div className="mt-2 flex flex-wrap gap-2">
             <Btn variant="accent" className="px-3 py-1.5 text-xs" onClick={() => { setChatTo({ chatId: h.chat_id, label: h.student ?? h.who, helpId: h.id }); setReply(""); }}><Send className="h-3.5 w-3.5" />Reply</Btn>

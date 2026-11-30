@@ -31,7 +31,7 @@ use the editor.
 
 - All data (roster, registered students, exams, attempts, alerts, results, staff passwords, class tests, bot) lives in `public` tables with every PUBLIC/anon/authenticated privilege revoked; only server functions using the admin client reach them, because there is no user auth.
 - Staff access is checked server-side per call: `IT_ADMIN_PASSCODE`, and `staff_credentials` rows override `DIRECTOR_PASSCODE`/`TEACHER_PASSCODE` (`teacher:<id>` per teacher). Verified PINs stay in component memory only.
-- Students sign in with ID + result passcode (SHA-256 `hashResultPin`, caller-scoped `bh_pin_guard` lockout) plus their own section's 4-digit room code (`exam_settings.room_codes`); a same-device token resume skips both and replaces `session_token` for one active device.
+- Students sign in with ID + result passcode (SHA-256 `hashResultPin`, caller-scoped `bh_pin_guard` lockout); room codes are checked server-side only before creating a new Director exam or class-test attempt, so login and saved-attempt recovery remain independent of room entry. Only IT Admin can read or generate room codes.
 - Registration matches `school_roster` canonical names (one per roster ID), needs the IT Admin `registration_code`, a JPEG and face-check quotas in `exam_events`; photos sit in the private `student-photos` bucket.
 - Screens poll server state every few seconds; exam attempts keep personal deadlines; time, pause, award, reset and submission changes go through service-role-only RPCs so they are atomic.
 - Auto open/close runs `apply_exam_schedule` on reads and from a minute cron armed only while Auto has a future close; silent devices freeze after 60 s (`DISCONNECT_GRACE_SEC`), which must stay above twice the 25 s large-cohort heartbeat.
@@ -39,5 +39,7 @@ use the editor.
 - Removal archives instead of deleting marks (rounds, alerts, banks); IT Admin "Delete" is the only hard delete. Batch labels use `academicYear()`.
 - Class tests: entry window enforced by a DB trigger; `selected_codes` (NULL = whole sections) limits makeup tests; `bonus_questions` count as correct in `quizScore`; retake deletes one attempt and grants entry permission; extensions use `quiz_extend_time`.
 - Teacher marks table merges Director exam papers, class quizzes and hand-recorded `teacher_tests`/`teacher_test_marks` (numbered Test 1… by date); Excel files are built in the browser from the teacher's own returned data, never a public download endpoint.
-- Emergency web exam access (`registered_students.web_bypass_until`) is granted only by a staff passcode on the student's phone, logged in `exam_events`, and keeps every exam protection on.
+- Emergency web exam access retains the staff unlock and adds student-specific hashed one-use permission codes issued by IT Admin, redeemed with a verified student session and atomic consume, with expiry and failed-guess throttling; all exam protections remain on.
+- Class-test help and reports live in private `quiz_requests`, read and dismissed only by the owning teacher, keeping them separate from Director alerts; inbox removal is archival, including bot help messages.
+- Teacher class tests use a selected-test view and an Add Test dialog, preserving copied papers and independent saved marks when switching tests.
 - Vercel only proxies to the Lovable-published site (`vercel.json`); Cloud server keys can't leave Lovable.

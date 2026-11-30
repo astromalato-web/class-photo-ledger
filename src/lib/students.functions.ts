@@ -4,7 +4,7 @@ import { normalizeName, requireRosterName, requireAdminPin } from "@/lib/identit
 import type { TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
 export { normalizeName } from "@/lib/identity";
 
-import { roomCodeAccepted, latest, isOnline, CONCURRENCY_LEVELS } from "@/lib/room-rules";
+import { latest, isOnline, CONCURRENCY_LEVELS } from "@/lib/room-rules";
 import { canReplaceFace, teacherRowSchema, teacherDetailsSchema, studentDetailsSchema, academicYear, teacherCredentialKey, RESULT_PIN, hashResultPin, pinLocked, afterWrongPin, signPinGuard, verifyPinGuard, generateRegistrationCode, matchesRegistrationCode, FACE_CHECK_STUDENT_WINDOW_MS, FACE_CHECK_SCHOOL_WINDOW_MS, faceCheckQuotaError } from "@/lib/admin-rules";
 
 const BUCKET = "student-photos";
@@ -171,11 +171,6 @@ export const loginStudent = createServerFn({ method: "POST" })
         return wrong;
       }
       if (guard.pin_failures || guard.pin_locked_until) deleteCookie(PIN_GUARD_COOKIE, { path: "/" });
-      // Each section has its own room code: a 12A student cannot enter with the 12B or 12C code.
-      const { data: cfg } = await sb.from("exam_settings").select("room_codes").eq("id", 1).maybeSingle();
-      if (!roomCodeAccepted((cfg?.room_codes ?? {}) as Record<string, string>, `${row.grade}${row.section}`, data.room)) {
-        return { ok: false as const, error: data.room ? `Wrong room code for Section ${row.grade}${row.section}. Ask your teacher for your section's code.` : "Enter your section's 4-digit room code." };
-      }
     }
     if (!row) return wrong;
     if (!row.face_verified) return { ok: false as const, error: "IT Admin reset your face verification. Please register again with a fresh photo." };

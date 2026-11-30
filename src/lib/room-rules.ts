@@ -1,6 +1,8 @@
 /* Pure rules for per-section room codes, emergency web access, device monitoring and cohort sync pacing. */
 import { parseAppVersion, isMobileDevice } from "@/lib/telegram-webview";
 
+export const roomCodeManagementAllowed = (role: string) => role === "it-admin";
+export const matchesSection = (section: string, selected: string) => selected === "all" || section === selected;
 export const ROOM_CODE = /^\d{4}$/;
 export const ROOM_SECTIONS = ["12A", "12B", "12C"] as const;
 
@@ -10,6 +12,15 @@ export function roomCodeAccepted(codes: Record<string, string>, sectionLabel: st
   if (!expected) return true;
   return (typed ?? "").trim() === expected;
 }
+
+export function examEntryCodeAccepted(codes: Record<string, string>, section: string, typed: string | undefined, hasAttempt: boolean) {
+  return hasAttempt || roomCodeAccepted(codes, section, typed);
+}
+export async function hashWebPermission(studentCode: string, code: string) {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`web-permission:${studentCode.toUpperCase()}:${code}`));
+  return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+export const permissionCodeActive = (expires: string | null, time = Date.now()) => !!expires && Date.parse(expires) > time;
 
 /** New 4-digit codes, never equal to each other so one section's code never opens another's room. */
 export function generateRoomCodes(sections: readonly string[], random: () => number = secureRandom): Record<string, string> {

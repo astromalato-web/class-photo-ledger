@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { teacherMarksTable, teacherAddTest, teacherSetTestMark, teacherDeleteTest } from "@/lib/marks.functions";
 import { downloadMarksExcel, totalsFor } from "@/lib/quiz-export";
-import { RoomCodes } from "@/components/RoomCodes";
 import { FileUp, Download, PenSquare, Send, Trash2, Plus, Lock, Save, Flag, KeyRound, LogOut, Table2, Search, Loader2, BookOpen, ImagePlus, X, Sigma, Calculator, ListX, BookCheck } from "lucide-react";
 import { MathText, FigureImage, GivenSheet } from "@/components/MathText";
 import { hasMath } from "@/lib/math-text";
@@ -99,7 +98,7 @@ function Workspace({ auth, onOut, onPassword }: { auth: { tid: string; pw: strin
         </div>
         <Btn variant="ghost" className="ml-auto" onClick={onOut}><LogOut className="h-4 w-4" />Sign out</Btn>
       </div>
-      {view === "marks" ? <Marks auth={auth} /> : view === "quizzes" ? <div className="space-y-4"><RoomCodes auth={{ role: "teacher", passcode: auth.pw, teacherId: auth.tid }} /><TeacherQuizzes auth={auth} banks={data.banks} /></div> : <>
+      {view === "marks" ? <Marks auth={auth} /> : view === "quizzes" ? <TeacherQuizzes auth={auth} banks={data.banks} /> : <>
       {err && <p role="alert" className="mb-3 text-sm text-destructive">{err}</p>}
       {msg && <p role="status" className="mb-3 text-sm text-accent">{msg}</p>}
       <div className="grid gap-4 lg:grid-cols-3">

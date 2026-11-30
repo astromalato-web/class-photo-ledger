@@ -57,7 +57,7 @@ export const adminBotDashboard = createServerFn({ method: "POST" })
     const [users, messages, help, broadcasts, settings, regCount, regs] = await Promise.all([
       sb.from("telegram_users").select("*").order("last_seen_at", { ascending: false }).limit(1000),
       sb.from("telegram_messages").select("*").neq("kind", "help").order("created_at", { ascending: false }).limit(80),
-      sb.from("telegram_messages").select("*").eq("kind", "help").order("created_at", { ascending: false }).limit(50),
+      sb.from("telegram_messages").select("*").eq("kind", "help").is("dismissed_at", null).order("created_at", { ascending: false }).limit(50),
       sb.from("telegram_broadcasts").select("*").order("created_at", { ascending: false }).limit(20),
       sb.from("telegram_settings").select("*").eq("id", 1).maybeSingle(),
       sb.from("registered_students").select("id", { count: "exact", head: true }).eq("face_verified", true),
@@ -227,5 +227,15 @@ export const adminBotUnlink = createServerFn({ method: "POST" })
       const { send } = await bot();
       await send(unlinked.chat_id, "🚪 IT Admin signed you out of the bot. Send your Student ID to sign in again.", { remove_keyboard: true }, "reply");
     }
+    return { ok: true };
+  });
+
+export const adminBotRemoveHelp = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ passcode: pass, helpId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    await checkPasscode(data.passcode);
+    const sb = await admin();
+    const { error } = await sb.from("telegram_messages").update({ dismissed_at: new Date().toISOString() }).eq("id", data.helpId).eq("kind", "help");
+    if (error) throw new Error("Could not remove this help message.");
     return { ok: true };
   });

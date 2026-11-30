@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { BookCheck, Play, Square, Eye, EyeOff, Trash2, RotateCcw, UserCheck, Download, Timer, Award, Users, Search, ChevronDown } from "lucide-react";
+import { BookCheck, Play, Square, Eye, EyeOff, Trash2, RotateCcw, UserCheck, Download, Timer, Award, Users, Search, ChevronDown, Plus, X, LifeBuoy, Flag } from "lucide-react";
 import { MathText } from "@/components/MathText";
 import { Panel, Btn } from "@/components/Shell";
 import { fmt } from "@/lib/identity";
 import { QUIZ_MAX_MINUTES, QUIZ_MIN_MINUTES, QUIZ_ENTRY_SECONDS, QUIZ_ENTRY_OPTIONS } from "@/lib/quiz-rules";
-import { teacherQuizzes, teacherStartQuiz, teacherQuizAction, teacherQuizReadmit, teacherQuizPermit, teacherQuizPermitAll, teacherQuizExtend, teacherQuizRetake, teacherQuizAward } from "@/lib/quiz.functions";
+import { teacherQuizzes, teacherStartQuiz, teacherQuizAction, teacherQuizReadmit, teacherQuizPermit, teacherQuizPermitAll, teacherQuizExtend, teacherQuizRetake, teacherQuizAward, teacherDismissQuizRequest } from "@/lib/quiz.functions";
 import { QUIZ_EXTEND_MINUTES } from "@/lib/quiz-rules";
 
 import { downloadQuizExcel } from "@/lib/quiz-export";
@@ -25,6 +25,9 @@ export function TeacherQuizzes({ auth, banks }: { auth: Auth; banks: Bank[] }) {
   const extend = useServerFn(teacherQuizExtend);
   const retake = useServerFn(teacherQuizRetake);
   const award = useServerFn(teacherQuizAward);
+  const dismissRequest = useServerFn(teacherDismissQuizRequest);
+  const [creating, setCreating] = useState(false);
+  const [viewTest, setViewTest] = useState("");
   const [who, setWho] = useState<"sections" | "students">("sections");
   const [picked, setPicked] = useState<string[]>([]);
   const [find, setFind] = useState("");
@@ -48,10 +51,16 @@ export function TeacherQuizzes({ auth, banks }: { auth: Auth; banks: Bank[] }) {
   };
   if (!data) return <p className="text-muted-foreground">Loading quizzes…</p>;
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <Panel title="Give a class quiz" icon={<Play className="h-4 w-4" />}>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="mr-auto text-lg font-semibold">Class tests</h2>
+        <Btn onClick={() => setCreating(true)}><Plus className="h-4 w-4" />Add Test</Btn>
+      </div>
+      {creating && <div role="dialog" aria-modal="true" aria-label="Add class test" className="fixed inset-0 z-50 overflow-y-auto bg-background/90 p-4 backdrop-blur-sm">
+      <div className="mx-auto max-w-lg">
+      <Panel title="Add class test" icon={<Play className="h-4 w-4" />} action={<Btn variant="ghost" title="Close Add Test" aria-label="Close Add Test" onClick={() => setCreating(false)}><X className="h-4 w-4" /></Btn>}>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!bank) return; run(async () => { const chosen = who === "students" ? picked.filter((c) => data.students.some((p) => p.code === c && sections.includes(p.section))) : [];
-            await start({ data: { ...cred, bankId: bank.id, title: title.trim() || bank.title, sections, minutes, entryWindowSec, ...(who === "students" ? { selectedCodes: chosen } : {}) } }); setBankId(""); setTitle(""); setSections([]); setPicked([]); setWho("sections"); }, who === "students" ? "Quiz started for the selected students only." : "Quiz started. Students of the chosen sections can open it now."); }}>
+            const created = await start({ data: { ...cred, bankId: bank.id, title: title.trim() || bank.title, sections, minutes, entryWindowSec, ...(who === "students" ? { selectedCodes: chosen } : {}) } }); setViewTest(created.id); setCreating(false); setBankId(""); setTitle(""); setSections([]); setPicked([]); setWho("sections"); }, who === "students" ? "Quiz started for the selected students only." : "Quiz started. Students of the chosen sections can open it now."); }}>
           <label className="block text-xs text-muted-foreground">Question bank
             <select className="field mt-1" value={bankId} onChange={(e) => { setBankId(e.target.value); setTitle(usable.find((b) => b.id === e.target.value)?.title ?? ""); }} required>
               <option value="">Choose one of your banks</option>
@@ -98,20 +107,33 @@ export function TeacherQuizzes({ auth, banks }: { auth: Auth; banks: Bank[] }) {
           <p className="text-xs text-muted-foreground">Only the chosen sections see it. Fullscreen is strict: a student who leaves it more than 2 times is blocked until you re-admit them. Students see their score only after you release results.</p>
         </form>
       </Panel>
-      <div className="space-y-4 lg:col-span-2">
+      </div></div>}
+      <div className="space-y-4">
         {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
         {msg && <p role="status" className="text-sm text-accent">{msg}</p>}
         {!data.quizzes.length && <Panel title="My class quizzes" icon={<BookCheck className="h-4 w-4" />}><p className="text-sm text-muted-foreground">No quizzes yet.</p></Panel>}
         {!!data.quizzes.length && <div className="flex flex-wrap items-center gap-3 border-b border-border pb-3">
-          <span className="text-sm font-semibold">Test results</span>
+          <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-semibold">Test
+            <select aria-label="Select class test" className="field w-auto max-w-full" value={data.quizzes.some((q) => q.id === viewTest) ? viewTest : data.quizzes[0]?.id ?? ""} onChange={(e) => setViewTest(e.target.value)}>
+              {data.quizzes.map((q, i) => <option key={q.id} value={q.id}>Test {data.quizzes.length - i} · {q.title} · {new Date(q.createdAt).toLocaleDateString()}</option>)}
+            </select>
+          </label>
           <Btn variant="ghost" className="ml-auto" disabled={!data.quizzes.some((q) => selected.includes(q.id))} onClick={() => downloadQuizExcel(data.quizzes.filter((q) => selected.includes(q.id)).sort((a, b) => a.createdAt.localeCompare(b.createdAt)))}><Download className="h-4 w-4" />Download selected tests</Btn>
         </div>}
-        {data.quizzes.map((q) => {
+        {data.quizzes.filter((q) => q.id === (data.quizzes.some((x) => x.id === viewTest) ? viewTest : data.quizzes[0]?.id)).map((q) => {
           const done = q.attempts.filter((a) => a.status !== "in_progress");
           const avg = done.length ? Math.round(done.reduce((s, a) => s + (a.total ? (a.score ?? 0) / a.total : 0), 0) * 100 / done.length) : null;
           return (
             <Panel key={q.id} title={q.title} icon={<BookCheck className="h-4 w-4" />}
               action={<span className={`rounded-full border px-2.5 py-0.5 text-xs ${q.status === "live" ? "border-accent/50 text-accent" : "border-border text-muted-foreground"}`}>{q.status === "live" ? "Open" : "Closed"}</span>}>
+              {!!q.requests.length && <section aria-label="Test help and question reports" className="mb-4 border-b border-border pb-4">
+                <h3 className="mb-2 flex items-center gap-2 font-semibold"><LifeBuoy className="h-4 w-4 text-warning" />Help &amp; question reports ({q.requests.length})</h3>
+                <ul className="space-y-2">{[...q.requests.filter((r) => r.kind === "help"), ...q.requests.filter((r) => r.kind !== "help")].map((r) => <li key={r.id} className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/5 p-3">
+                  {r.kind === "help" ? <LifeBuoy className="mt-1 h-4 w-4 shrink-0 text-warning" /> : <Flag className="mt-1 h-4 w-4 shrink-0 text-warning" />}
+                  <div className="min-w-0 flex-1 text-sm"><p className="break-words">{r.message}</p><time className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString()}</time></div>
+                  <Btn variant="ghost" className="h-8 w-8 shrink-0 p-0" title="Remove request" aria-label="Remove test request" disabled={busy} onClick={() => run(() => dismissRequest({ data: { ...cred, quizId: q.id, requestId: r.id } }), "Request removed.")}><Trash2 className="h-4 w-4" /></Btn>
+                </li>)}</ul>
+              </section>}
               <label className="mb-3 flex items-center gap-2 text-sm"><input type="checkbox" aria-label={`Select ${q.title} for Excel`} checked={selected.includes(q.id)} onChange={(e) => setSelected(e.target.checked ? [...selected, q.id] : selected.filter((id) => id !== q.id))} />Select for Excel</label>
               <div className="mb-3 text-xs text-muted-foreground">{q.subject} · Grade {q.sections.join(", ")}{q.selectedCount !== null ? ` · ${q.selectedCount} selected student(s)` : ""} · {q.count} Q · {q.marks} marks · {q.minutes} min · {new Date(q.createdAt).toLocaleString()}</div>
               {q.status === "live" && q.attempts.some((a) => a.status === "in_progress") && <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 p-2">

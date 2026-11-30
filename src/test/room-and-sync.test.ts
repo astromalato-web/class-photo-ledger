@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roomCodeAccepted, generateRoomCodes, syncPlan, nextHeartbeatDelay, isOnline, agoLabel, clientInfo, webBypassActive } from "../lib/room-rules";
+import { roomCodeAccepted, generateRoomCodes, syncPlan, nextHeartbeatDelay, isOnline, agoLabel, clientInfo, webBypassActive, examEntryCodeAccepted, roomCodeManagementAllowed, matchesSection, hashWebPermission, permissionCodeActive } from "../lib/room-rules";
 
 describe("per-section room codes", () => {
   const codes = { "12A": "1111", "12B": "2222", "12C": "3333" };
@@ -15,9 +15,33 @@ describe("per-section room codes", () => {
     expect(Object.values(out).every((c) => /^\d{4}$/.test(c))).toBe(true);
     expect(new Set(Object.values(out)).size).toBe(3);
   });
+  it("requires the section code for a new exam or test, but preserves an existing attempt", () => {
+    expect(examEntryCodeAccepted(codes, "12A", undefined, false)).toBe(false);
+    expect(examEntryCodeAccepted(codes, "12A", "2222", false)).toBe(false);
+    expect(examEntryCodeAccepted(codes, "12A", "1111", false)).toBe(true);
+    expect(examEntryCodeAccepted(codes, "12A", undefined, true)).toBe(true);
+  });
+  it("allows room code management only for IT Admin", () => {
+    expect(roomCodeManagementAllowed("it-admin")).toBe(true);
+    expect(roomCodeManagementAllowed("teacher")).toBe(false);
+    expect(roomCodeManagementAllowed("director")).toBe(false);
+    expect(roomCodeManagementAllowed("student")).toBe(false);
+  });
 });
 
 describe("emergency web access", () => {
+  it("binds a phone permission code to one student", async () => {
+    const hash = await hashWebPermission("BH-12A-01", "123456");
+    expect(hash).toBe(await hashWebPermission("bh-12a-01", "123456"));
+    expect(hash).not.toBe(await hashWebPermission("BH-12A-02", "123456"));
+    expect(hash).not.toBe(await hashWebPermission("BH-12A-01", "123457"));
+  });
+  it("rejects missing or expired phone permission codes", () => {
+    const t = Date.parse("2026-11-30T08:00:00Z");
+    expect(permissionCodeActive("2026-11-30T08:30:00Z", t)).toBe(true);
+    expect(permissionCodeActive("2026-11-30T08:30:00Z", t + 30 * 60_000)).toBe(false);
+    expect(permissionCodeActive(null, t)).toBe(false);
+  });
   it("is active only until its end time", () => {
     const t = Date.parse("2026-11-30T08:00:00Z");
     expect(webBypassActive("2026-11-30T09:00:00Z", t)).toBe(true);
@@ -40,6 +64,12 @@ describe("cohort speed optimizer", () => {
 });
 
 describe("live sign-in monitor", () => {
+  it("filters live students by their selected section", () => {
+    expect(matchesSection("12A", "12A")).toBe(true);
+    expect(matchesSection("12B", "12A")).toBe(false);
+    expect(matchesSection("12C", "12A")).toBe(false);
+    expect(matchesSection("12C", "all")).toBe(true);
+  });
   const t = Date.parse("2026-11-30T08:00:00Z");
   it("shows online for recent pings and readable ages", () => {
     expect(isOnline("2026-11-30T07:59:56Z", t)).toBe(true);

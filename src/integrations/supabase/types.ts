@@ -444,6 +444,47 @@ export type Database = {
           },
         ]
       }
+      quiz_requests: {
+        Row: {
+          created_at: string
+          dismissed_at: string | null
+          id: string
+          kind: string
+          message: string
+          question_id: string | null
+          quiz_id: string
+          student_code: string
+        }
+        Insert: {
+          created_at?: string
+          dismissed_at?: string | null
+          id?: string
+          kind: string
+          message: string
+          question_id?: string | null
+          quiz_id: string
+          student_code: string
+        }
+        Update: {
+          created_at?: string
+          dismissed_at?: string | null
+          id?: string
+          kind?: string
+          message?: string
+          question_id?: string | null
+          quiz_id?: string
+          student_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_requests_quiz_id_fkey"
+            columns: ["quiz_id"]
+            isOneToOne: false
+            referencedRelation: "class_quizzes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       registered_students: {
         Row: {
           client_kind: string | null
@@ -466,6 +507,8 @@ export type Database = {
           stream: string
           student_code: string
           web_bypass_until: string | null
+          web_permission_expires_at: string | null
+          web_permission_hash: string | null
         }
         Insert: {
           client_kind?: string | null
@@ -488,6 +531,8 @@ export type Database = {
           stream: string
           student_code: string
           web_bypass_until?: string | null
+          web_permission_expires_at?: string | null
+          web_permission_hash?: string | null
         }
         Update: {
           client_kind?: string | null
@@ -510,6 +555,8 @@ export type Database = {
           stream?: string
           student_code?: string
           web_bypass_until?: string | null
+          web_permission_expires_at?: string | null
+          web_permission_hash?: string | null
         }
         Relationships: [
           {
@@ -700,6 +747,7 @@ export type Database = {
           chat_id: number
           created_at: string
           direction: string
+          dismissed_at: string | null
           handled_at: string | null
           id: string
           kind: string
@@ -710,6 +758,7 @@ export type Database = {
           chat_id: number
           created_at?: string
           direction: string
+          dismissed_at?: string | null
           handled_at?: string | null
           id?: string
           kind?: string
@@ -720,6 +769,7 @@ export type Database = {
           chat_id?: number
           created_at?: string
           direction?: string
+          dismissed_at?: string | null
           handled_at?: string | null
           id?: string
           kind?: string

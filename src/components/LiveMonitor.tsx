@@ -3,9 +3,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Activity, Search, Gauge, Smartphone, Monitor } from "lucide-react";
 import { Panel, Btn } from "@/components/Shell";
+import { PhonePermission } from "@/components/PhonePermission";
 import { RoomCodes } from "@/components/RoomCodes";
 import { adminLiveMonitor, adminSetConcurrency } from "@/lib/students.functions";
-import { agoLabel, CONCURRENCY_LEVELS, syncPlan } from "@/lib/room-rules";
+import { agoLabel, CONCURRENCY_LEVELS, syncPlan, matchesSection } from "@/lib/room-rules";
 
 /** IT Admin: who is online, on which device/app version and when they were last heard from. */
 export function LiveMonitor({ passcode }: { passcode: string }) {
@@ -13,17 +14,19 @@ export function LiveMonitor({ passcode }: { passcode: string }) {
   const setLevel = useServerFn(adminSetConcurrency);
   const qc = useQueryClient();
   const { data, error } = useQuery({ queryKey: ["live-monitor"], queryFn: () => fn({ data: { passcode } }), refetchInterval: 5000 });
+  const [section, setSection] = useState("all");
   const [q, setQ] = useState(""); const [only, setOnly] = useState<"all" | "online" | "offline">("all");
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   if (error) return <p role="alert" className="text-sm text-destructive">{error instanceof Error ? error.message : "Could not load the monitor."}</p>;
   if (!data) return <p className="text-muted-foreground">Loading live monitor…</p>;
   const term = q.trim().toLowerCase().replace(/[\s-]/g, "");
   const time = Date.parse(data.now);
-  const rows = data.students
+  const sectionStudents = data.students.filter((s) => matchesSection(s.section, section));
+  const rows = sectionStudents
     .filter((s) => only === "all" || (only === "online" ? s.online : !s.online))
     .filter((s) => !term || `${s.code}${s.name}`.toLowerCase().replace(/[\s-]/g, "").includes(term))
     .sort((a, b) => Number(b.online) - Number(a.online) || (Date.parse(b.lastActive ?? "0") - Date.parse(a.lastActive ?? "0")));
-  const online = data.students.filter((s) => s.online).length;
+  const online = sectionStudents.filter((s) => s.online).length;
   const plan = syncPlan(data.concurrency);
   return (
     <div className="space-y-4">
@@ -38,18 +41,22 @@ export function LiveMonitor({ passcode }: { passcode: string }) {
         {err && <p role="alert" className="mt-2 text-sm text-destructive">{err}</p>}
       </Panel>
       <RoomCodes auth={{ role: "it-admin", passcode }} />
-      <Panel title={`Live sign-in monitor · ${online} online / ${data.students.length}`} icon={<Activity className="h-4 w-4" />}>
+      <PhonePermission passcode={passcode} students={data.students} />
+      <Panel title={`Live sign-in monitor · ${online} online / ${sectionStudents.length}`} icon={<Activity className="h-4 w-4" />}>
+        <div role="tablist" aria-label="Live student sections" className="mb-4 flex flex-wrap gap-2">
+          {["all", ...new Set(data.students.map((s) => s.section))].sort((a, b) => a === "all" ? -1 : b === "all" ? 1 : a.localeCompare(b)).map((s) => <Btn key={s} role="tab" aria-selected={section === s} variant={section === s ? "primary" : "ghost"} onClick={() => setSection(s)}>{s === "all" ? "All sections" : s}</Btn>)}
+        </div>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <div className="relative w-full max-w-xs"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><input aria-label="Search by student ID or name" className="field pl-9" placeholder="Student ID or name" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <div className="flex gap-1 rounded-full border border-border bg-secondary/50 p-1">
-            {(["all", "online", "offline"] as const).map((k) => <button key={k} type="button" onClick={() => setOnly(k)} className={`rounded-full px-3 py-1.5 text-xs font-medium capitalize ${only === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{k}</button>)}
+          <div className="flex gap-1 rounded-full border border-border bg-card backdrop-blur-xl p-1">
+            {(["all", "online", "offline"] as const).map((k) => <Btn key={k} variant={only === k ? "primary" : "ghost"} onClick={() => setOnly(k)} className="px-3 py-1.5 text-xs capitalize" aria-pressed={only === k}>{k}</Btn>)}
           </div>
           <span className="ml-auto text-xs text-muted-foreground">Updates every 5 s</span>
         </div>
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead><tr className="text-left text-xs text-muted-foreground"><th className="p-2">Status</th><th className="p-2">Student</th><th className="p-2">Sec</th><th className="p-2">Client</th><th className="p-2">Last active</th></tr></thead>
           <tbody>{rows.map((s) => (
-            <tr key={s.code} className="border-t border-border">
+            <tr key={s.code} className="border-t border-border transition-colors hover:bg-primary/5">
               <td className="p-2"><span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs ${s.online ? "border-accent/50 text-accent" : "border-border text-muted-foreground"}`}><span className={`h-2 w-2 rounded-full ${s.online ? "bg-accent" : "bg-muted-foreground/50"}`} />{s.online ? (s.inExam ? "In exam" : "Online") : s.signedIn ? "Idle" : "Offline"}</span></td>
               <td className="p-2"><div className="break-words">{s.name}</div><div className="font-mono text-xs text-muted-foreground">{s.code}</div></td>
               <td className="p-2">{s.section}</td>

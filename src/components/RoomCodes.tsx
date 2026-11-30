@@ -7,7 +7,7 @@ import { staffRoomCodes } from "@/lib/exam.functions";
 
 export type StaffAuth = { role: "director"; passcode: string } | { role: "it-admin"; passcode: string } | { role: "teacher"; passcode: string; teacherId: string };
 
-/** Per-section 4-digit room codes students type at sign-in; staff can copy or regenerate them. */
+/** IT Admin room codes, checked before a new exam/test attempt starts. */
 export function RoomCodes({ auth }: { auth: StaffAuth }) {
   const fn = useServerFn(staffRoomCodes);
   const qc = useQueryClient();
@@ -25,7 +25,7 @@ export function RoomCodes({ auth }: { auth: StaffAuth }) {
   return (
     <Panel title="Room access codes" icon={<DoorOpen className="h-4 w-4" />}
       action={<Btn variant="ghost" className="px-2.5 py-1 text-xs" disabled={!!busy || !data} onClick={() => regen("all")}><RefreshCw className={`h-3.5 w-3.5 ${busy === "all" ? "animate-spin" : ""}`} />New codes for all</Btn>}>
-      <p className="mb-3 text-xs text-muted-foreground">Students must type their own section's code when they sign in. A 12A student cannot enter with the 12B or 12C code.</p>
+      <p className="mb-3 text-xs text-muted-foreground">Students enter their section’s code only when starting an open exam or class test. A 12A student cannot enter with the 12B or 12C code.</p>
       {error && <p role="alert" className="text-sm text-destructive">{error instanceof Error ? error.message : "Could not load the codes."}</p>}
       {err && <p role="alert" className="mb-2 text-sm text-destructive">{err}</p>}
       {!data && !error && <p className="text-sm text-muted-foreground">Loading codes…</p>}
