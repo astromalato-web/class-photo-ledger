@@ -26,8 +26,10 @@ const questionSchema = z.object({
 });
 const FIGURE_BUCKET = "question-figures";
 /** Streams private question pictures directly as data URLs after verifying access so no signed link outlives revocation. */
-export async function figureLinks(paths: (string | undefined)[]) {
-  const unique = [...new Set(paths.filter((p): p is string => !!p))];
+export async function figureLinks(paths: (string | undefined)[], ownerId: string | null) {
+  // Only pictures inside the paper owner's own folder are ever read, so a saved paper cannot point at someone else's files.
+  if (!ownerId) return {} as Record<string, string>;
+  const unique = [...new Set(paths.filter((p): p is string => !!p && FIGURE_PATH.test(p) && p.startsWith(`${ownerId}/`)))];
   if (!unique.length) return {} as Record<string, string>;
   const sb = await admin();
   const { bytesToDataUrl } = await import("@/lib/face-grid");
@@ -400,7 +402,7 @@ export const teacherFigureUrls = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ passcode: pass, teacherId: z.string().max(30), paths: z.array(z.string().regex(FIGURE_PATH)).max(600) }).parse(d))
   .handler(async ({ data }) => {
     const t = await teacher(data.passcode, data.teacherId);
-    return figureLinks(data.paths.filter((p) => p.startsWith(`${t.id}/`)));
+    return figureLinks(data.paths, t.id);
   });
 
 /* ---------------- Student exam ---------------- */
@@ -489,7 +491,7 @@ export const studentExam = createServerFn({ method: "POST" })
     }
     // Questions sharing a reading passage stay together and in order; everything else is shuffled per student.
     const ordered = shuffle(groupByPassage(bank.questions), st.student_code + bank.id + s.current_round).flat();
-    const links = await figureLinks(ordered.map((q) => q.figure));
+    const links = await figureLinks(ordered.map((q) => q.figure), bank.teacher_id);
     const paper = ordered.map((q) => ({
       id: q.id, text: q.text, marks: q.marks, passage: q.passage ?? null, figureUrl: q.figure ? links[q.figure] ?? null : null,
       choices: shuffle([0, 1, 2, 3], st.student_code + q.id + s.current_round).map((orig) => ({ value: orig, label: q.options[orig] })),

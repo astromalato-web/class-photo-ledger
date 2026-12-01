@@ -279,7 +279,7 @@ export const studentQuizList = createServerFn({ method: "POST" })
 
 async function paperOf(q: Quiz, code: string) {
   const ordered = shuffle(groupByPassage(qs(q)), code + q.id).flat();
-  const links = await figureLinks(ordered.map((x) => x.figure));
+  const links = await figureLinks(ordered.map((x) => x.figure), q.teacher_id);
   return ordered.map((x) => ({
     id: x.id, text: x.text, marks: x.marks, passage: x.passage ?? null, figureUrl: x.figure ? links[x.figure] ?? null : null,
     choices: shuffle([0, 1, 2, 3], code + x.id + q.id).map((orig) => ({ value: orig, label: x.options[orig] })),
