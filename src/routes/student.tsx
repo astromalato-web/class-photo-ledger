@@ -621,11 +621,13 @@ function Exam({ student, onExit, onReauth, quizId = null }: { student: PublicStu
   }, []);
   useEffect(() => { if (paper && left === 0 && !ended && !offline) push(); }, [left, paper]);
   useEffect(() => {
-    let last = 0;
-    const hit = (kind: "fullscreen" | "focus") => { if (endedRef.current || pausedRef.current || offlineRef.current || Date.now() - last < 1500) return; last = Date.now(); push({ violation: kind }); };
+    // One departure = one warning: blur, tab hide and fullscreen exit fire together, so they count once until the student is fully back.
+    let leftScreen = false; let last = 0;
+    const hit = (kind: "fullscreen" | "focus") => { if (endedRef.current || pausedRef.current || offlineRef.current || leftScreen || Date.now() - last < 2500) return; leftScreen = true; last = Date.now(); push({ violation: kind }); };
+    const settleBack = () => { if (!document.hidden && document.hasFocus() && (!fullscreenSupported() || inFullscreen())) leftScreen = false; };
     const blur = () => { if (!endedRef.current) setAway(true); hit("focus"); };
-    const focus = () => { if (!document.hidden) setAway(false); };
-    const vis = () => { if (document.hidden) { if (!endedRef.current) setAway(true); hit("focus"); } else if (document.hasFocus()) setAway(false); };
+    const focus = () => { if (!document.hidden) setAway(false); settleBack(); };
+    const vis = () => { if (document.hidden) { if (!endedRef.current) setAway(true); hit("focus"); } else { if (document.hasFocus()) setAway(false); settleBack(); } };
     // Split screen / floating window: the page suddenly becomes much smaller without the keyboard being open.
     const base = { w: window.innerWidth, h: window.innerHeight };
     const typing = () => { const a = document.activeElement; return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA"); };
@@ -633,11 +635,11 @@ function Exam({ student, onExit, onReauth, quizId = null }: { student: PublicStu
       if (typing()) return;
       if (window.innerWidth > base.w) base.w = window.innerWidth;
       if (window.innerHeight > base.h) base.h = window.innerHeight;
-      if (window.innerWidth < base.w * 0.75 || window.innerHeight < base.h * 0.7) hit("focus");
+      if (window.innerWidth < base.w * 0.75 || window.innerHeight < base.h * 0.7) hit("focus"); else settleBack();
     };
     const supported = fullscreenSupported();
     setFsOk(supported); setIsFs(!supported || inFullscreen());
-    const fs = () => { const on = inFullscreen(); setIsFs(on); if (!on) hit("fullscreen"); };
+    const fs = () => { const on = inFullscreen(); setIsFs(on); if (!on) hit("fullscreen"); else settleBack(); };
     // Any tap while the exam runs puts the screen straight back into fullscreen (browsers only allow this from a tap).
     const back = () => { if (supported && !endedRef.current && !inFullscreen()) enterFullscreen(); };
     window.addEventListener("blur", blur); window.addEventListener("focus", focus); window.addEventListener("resize", resize); document.addEventListener("visibilitychange", vis);
@@ -646,8 +648,12 @@ function Exam({ student, onExit, onReauth, quizId = null }: { student: PublicStu
     // Block copy / select-all / print / save shortcuts while the exam runs.
     const keys = (e: KeyboardEvent) => { if (!endedRef.current && (e.ctrlKey || e.metaKey) && ["c", "x", "a", "p", "s", "u"].includes(e.key.toLowerCase())) e.preventDefault(); };
     document.addEventListener("keydown", keys, true);
+    // No right-click / long-press menu, so browser "Ask AI" and search lookups cannot open on a question.
+    const noMenu = (e: Event) => { if (!endedRef.current) e.preventDefault(); };
+    document.addEventListener("contextmenu", noMenu, true); document.addEventListener("dragstart", noMenu, true);
     return () => {
       document.removeEventListener("keydown", keys, true);
+      document.removeEventListener("contextmenu", noMenu, true); document.removeEventListener("dragstart", noMenu, true);
       window.removeEventListener("blur", blur); window.removeEventListener("focus", focus); window.removeEventListener("resize", resize); document.removeEventListener("visibilitychange", vis);
       FULLSCREEN_EVENTS.forEach((n) => document.removeEventListener(n, fs));
       document.removeEventListener("pointerdown", back, true);

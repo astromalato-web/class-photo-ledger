@@ -122,7 +122,7 @@ function Workspace({ auth, onOut, onPassword }: { auth: { tid: string; pw: strin
           </Panel>
           <Panel title="Flagged questions" icon={<Flag className="h-4 w-4" />}>
             <ul className="max-h-64 space-y-2 overflow-y-auto text-sm">
-              {data.flags.map((f) => <li key={f.id} className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-2"><div className="min-w-0 flex-1"><div className="text-xs text-muted-foreground">{new Date(f.created_at).toLocaleString()} · {f.student_code}</div><div className="break-words">{f.message}</div></div><button aria-label="Remove flag" title="Remove flag" className="p-1 text-muted-foreground hover:text-destructive" onClick={() => run(() => removeFlag({ data: { passcode: auth.pw, teacherId: auth.tid, id: f.id } }), "Flag removed.")}><Trash2 className="h-4 w-4" /></button></li>)}
+              {data.flags.map((f) => <li key={f.id} className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-2"><div className="min-w-0 flex-1"><div className="text-xs text-muted-foreground">{new Date(f.created_at).toLocaleString()} · {f.student_code}</div><div className="break-words">{f.message}</div></div><button aria-label="Remove flag" title="Remove flag" className="inline-flex shrink-0 items-center gap-1 rounded-md border border-destructive/70 bg-destructive/15 px-2 py-1 text-xs font-semibold text-destructive hover:bg-destructive hover:text-destructive-foreground" onClick={() => run(() => removeFlag({ data: { passcode: auth.pw, teacherId: auth.tid, id: f.id } }), "Flag removed.")}><Trash2 className="h-3.5 w-3.5" />Remove</button></li>)}
               {!data.flags.length && <li className="text-muted-foreground">No flags from students.</li>}
             </ul>
           </Panel>
@@ -330,6 +330,13 @@ function Editor({ auth, draft, setDraft, onSave, onRemoveAll }: { auth: Auth; dr
                 </label>
               ))}
             </div>
+            {(q.explanation !== undefined || q.unit !== undefined) && (
+              <div className="mt-3 space-y-2 rounded-lg border border-accent/40 bg-accent/5 p-2">
+                <div className="flex items-center justify-between text-xs font-semibold text-accent"><span className="flex items-center gap-1"><BookCheck className="h-3.5 w-3.5" />Textbook unit & explanation — students see it after results are released</span><button type="button" className="text-muted-foreground hover:text-destructive" onClick={() => setQ(i, { unit: undefined, explanation: undefined })}>Remove</button></div>
+                <input className="field py-1.5 text-sm" maxLength={120} value={q.unit ?? ""} placeholder="Textbook unit, e.g. Grade 12 Physics · Unit 2: Two-Dimensional Motion" onChange={(e) => setQ(i, { unit: e.target.value })} />
+                <textarea className="field min-h-16 text-sm" maxLength={2000} value={q.explanation ?? ""} placeholder="Why the right answer is right, following the textbook (formulas between $ signs)" onChange={(e) => setQ(i, { explanation: e.target.value })} />
+              </div>
+            )}
             {showPreview && (
               <div className="mt-3 rounded-lg border border-dashed border-primary/40 p-2 text-sm">
                 <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-primary">Students will see</div>
@@ -340,6 +347,7 @@ function Editor({ auth, draft, setDraft, onSave, onRemoveAll }: { auth: Auth; dr
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               Marks <input type="number" min={1} max={10} className="field w-20 py-1" value={q.marks} onChange={(e) => setQ(i, { marks: Math.min(10, Math.max(1, +e.target.value)) })} /> · Correct answer: <b className="text-accent">{"ABCD"[q.answer]}</b>
               <span className="ml-auto flex flex-wrap gap-1.5">
+                {q.explanation === undefined && q.unit === undefined && <button type="button" className="flex items-center gap-1 rounded-full border border-border px-2 py-1 hover:border-primary hover:text-primary" onClick={() => setQ(i, { unit: "", explanation: "" })}><BookCheck className="h-3.5 w-3.5" />Add explanation</button>}
                 {q.passage === undefined && <button type="button" className="flex items-center gap-1 rounded-full border border-border px-2 py-1 hover:border-primary hover:text-primary" onClick={() => setQ(i, { passage: i > 0 ? draft.questions[i - 1]?.passage ?? "" : "" })}><BookOpen className="h-3.5 w-3.5" />Add passage</button>}
                 <label className={`flex cursor-pointer items-center gap-1 rounded-full border border-border px-2 py-1 hover:border-primary hover:text-primary ${picBusy === q.id ? "opacity-60" : ""}`}>
                   {picBusy === q.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}{q.figure ? "Replace picture" : "Add picture"}
@@ -428,9 +436,9 @@ function Marks({ auth }: { auth: { tid: string; pw: string } }) {
           <th className="sticky left-0 bg-card p-2">Student</th><th className="p-2">Sec</th>
           {cols.map((c) => <th key={c.key} className="min-w-[6.5rem] p-2">
             <label className="flex items-center gap-1"><input type="checkbox" aria-label={`Select ${c.label} for Excel`} checked={picked.includes(c.key)} onChange={(e) => setPicked(e.target.checked ? [...picked, c.key] : picked.filter((k) => k !== c.key))} /><span className="font-semibold text-foreground">{c.label}</span></label>
-            <div className="max-w-[9rem] truncate" title={c.title}>{c.title}</div><div>/{c.max}{c.kind === "manual" && (confirmDel === c.key
-              ? <span className="ml-1"><button type="button" className="text-destructive" onClick={() => { setConfirmDel(null); if (c.testId) void run(() => delTest({ data: { ...cred, testId: c.testId! } })); }}>delete?</button> <button type="button" onClick={() => setConfirmDel(null)}>no</button></span>
-              : <button type="button" aria-label={`Delete ${c.title}`} className="ml-1 align-middle text-muted-foreground hover:text-destructive" onClick={() => setConfirmDel(c.key)}><Trash2 className="inline h-3 w-3" /></button>)}</div>
+            <div className="max-w-[9rem] truncate" title={c.title}>{c.title}</div><div>/{c.max}</div>{c.kind !== "exam" && c.testId && (confirmDel === c.key
+              ? <div className="mt-1 flex gap-1"><button type="button" disabled={busy} className="rounded-md bg-destructive px-2 py-0.5 text-[11px] font-semibold text-destructive-foreground" onClick={() => { setConfirmDel(null); void run(() => delTest({ data: { ...cred, testId: c.testId!, kind: c.kind === "quiz" ? "quiz" : "manual" } })); }}>Delete</button><button type="button" className="rounded-md border border-border px-2 py-0.5 text-[11px]" onClick={() => setConfirmDel(null)}>Keep</button></div>
+              : <button type="button" aria-label={`Delete ${c.label} ${c.title}`} title={c.kind === "quiz" ? "Delete this class test and its marks" : "Delete this test and its marks"} className="mt-1 inline-flex items-center gap-1 rounded-md border border-destructive/70 bg-destructive/15 px-1.5 py-0.5 text-[11px] font-semibold text-destructive hover:bg-destructive hover:text-destructive-foreground" onClick={() => setConfirmDel(c.key)}><Trash2 className="h-3 w-3" />Delete</button>)}
           </th>)}
           <th className="p-2">Total</th><th className="p-2">Average</th>
         </tr></thead>

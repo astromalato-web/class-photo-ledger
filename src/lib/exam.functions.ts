@@ -13,7 +13,7 @@ async function admin() {
 }
 
 /** `passage` is a shared reading text shown with the question; `figure` is the storage path of its picture. */
-export type Question = { id: string; text: string; options: [string, string, string, string]; answer: number; marks: number; passage?: string | undefined; figure?: string | undefined };
+export type Question = { id: string; text: string; options: [string, string, string, string]; answer: number; marks: number; passage?: string | undefined; figure?: string | undefined; unit?: string | undefined; explanation?: string | undefined };
 const opt = z.string().max(MAX_OPTION);
 const questionSchema = z.object({
   id: z.string().min(1).max(60), text: z.string().trim().min(1).max(MAX_TEXT),
@@ -21,6 +21,8 @@ const questionSchema = z.object({
   answer: z.number().int().min(0).max(3), marks: z.number().int().min(1).max(10),
   passage: z.string().trim().max(MAX_PASSAGE).optional().transform((v) => v || undefined),
   figure: z.string().regex(FIGURE_PATH).optional(),
+  unit: z.string().trim().max(120).optional().transform((v) => v || undefined),
+  explanation: z.string().trim().max(2000).optional().transform((v) => v || undefined),
 });
 const FIGURE_BUCKET = "question-figures";
 /** Streams private question pictures directly as data URLs after verifying access so no signed link outlives revocation. */

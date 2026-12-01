@@ -54,7 +54,7 @@ export const teacherMarksTable = createServerFn({ method: "POST" })
     const { data: qa } = quizIds.length ? await sb.from("quiz_attempts").select("quiz_id,student_code,answers,status").in("quiz_id", quizIds).neq("status", "in_progress") : { data: [] };
     for (const q of quizzes ?? []) {
       const key = `quiz:${q.id}`; const qs = q.questions as Question[];
-      tests.push({ key, kind: "quiz", label: "", title: q.title, max: qs.reduce((s, x) => s + x.marks, 0), createdAt: q.created_at });
+      tests.push({ key, kind: "quiz", label: "", title: q.title, max: qs.reduce((s, x) => s + x.marks, 0), createdAt: q.created_at, testId: q.id });
       marks[key] = {};
       for (const a of (qa ?? []).filter((x) => x.quiz_id === q.id && codes.has(x.student_code))) marks[key]![a.student_code] = quizScore(qs, a.answers as Record<string, number>, q.bonus_questions).score;
     }
@@ -101,11 +101,20 @@ export const teacherSetTestMark = createServerFn({ method: "POST" })
   });
 
 export const teacherDeleteTest = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ passcode: pass, teacherId: tid, testId: z.string().uuid() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ passcode: pass, teacherId: tid, testId: z.string().uuid(), kind: z.enum(["manual", "quiz"]).default("manual") }).parse(d))
   .handler(async ({ data }) => {
     const t = await teacher(data.passcode, data.teacherId);
     const sb = await admin();
-    const { error } = await sb.from("teacher_tests").delete().eq("id", data.testId).eq("teacher_id", t.id);
-    if (error) throw new Error("Could not delete the test.");
+    if (data.kind === "quiz") {
+      const { data: q } = await sb.from("class_quizzes").select("id").eq("id", data.testId).eq("teacher_id", t.id).maybeSingle();
+      if (!q) throw new Error("Test not found.");
+      // Requests do not cascade; attempts and entry permissions cascade with the quiz.
+      const r1 = await sb.from("quiz_requests").delete().eq("quiz_id", q.id);
+      const r2 = r1.error ? r1 : await sb.from("class_quizzes").delete().eq("id", q.id).eq("teacher_id", t.id);
+      if (r2.error) throw new Error("Could not delete the test.");
+      return { ok: true };
+    }
+    const { data: gone, error } = await sb.from("teacher_tests").delete().eq("id", data.testId).eq("teacher_id", t.id).select("id");
+    if (error || !gone?.length) throw new Error("Could not delete the test.");
     return { ok: true };
   });

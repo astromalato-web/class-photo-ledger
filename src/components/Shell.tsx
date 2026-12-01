@@ -235,7 +235,7 @@ export function Btn({ children, variant = "primary", className = "", ...p }: Rea
     primary: "bg-primary text-primary-foreground hover:brightness-110 glow",
     accent: "bg-accent text-accent-foreground hover:brightness-110",
     ghost: "border border-border bg-secondary/40 hover:bg-secondary",
-    danger: "bg-destructive/15 text-destructive border border-destructive/40 hover:bg-destructive/25",
+    danger: "bg-destructive/20 font-semibold text-destructive border border-destructive/70 hover:bg-destructive hover:text-destructive-foreground",
   }[variant];
   return <button {...p} className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:opacity-40 ${v} ${className}`}>{children}</button>;
 }

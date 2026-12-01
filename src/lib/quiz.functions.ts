@@ -129,7 +129,13 @@ export const teacherQuizAction = createServerFn({ method: "POST" })
     const sb = await admin();
     const { data: q } = await sb.from("class_quizzes").select("*").eq("id", data.quizId).eq("teacher_id", t.id).maybeSingle();
     if (!q) throw new Error("Quiz not found.");
-    if (data.action === "delete") { await sb.from("class_quizzes").delete().eq("id", q.id); return { ok: true }; }
+    if (data.action === "delete") {
+      // Help/report requests do not cascade, so remove them first; attempts and permissions cascade with the quiz.
+      const r1 = await sb.from("quiz_requests").delete().eq("quiz_id", q.id);
+      const r2 = r1.error ? r1 : await sb.from("class_quizzes").delete().eq("id", q.id).eq("teacher_id", q.teacher_id);
+      if (r2.error) throw new Error("Could not delete the test.");
+      return { ok: true };
+    }
     const patch = data.action === "close" ? { status: "closed", closed_at: now() }
       : data.action === "reopen" ? { status: "live", closed_at: null }
       : { results_released: data.action === "release" };
@@ -346,7 +352,8 @@ export const studentQuizReview = createServerFn({ method: "POST" })
     if (!a || a.status === "in_progress") throw new Error("You have no finished attempt for this quiz.");
     const paper = await paperOf(q, st.student_code);
     const correct = Object.fromEntries(qs(q).map((x) => [x.id, x.answer]));
-    return { title: q.title, subject: q.subject, score: a.score ?? 0, total: a.total ?? 0, blocked: a.status === "blocked", answers: a.answers as Record<string, number>, correct, paper };
+    const notes = Object.fromEntries(qs(q).filter((x) => x.unit || x.explanation).map((x) => [x.id, { unit: x.unit ?? "", explanation: x.explanation ?? "" }]));
+    return { title: q.title, subject: q.subject, notes, studentName: st.full_name, studentCode: st.student_code, section: `${st.grade}${st.section}`, score: a.score ?? 0, total: a.total ?? 0, blocked: a.status === "blocked", answers: a.answers as Record<string, number>, correct, paper };
   });
 
 

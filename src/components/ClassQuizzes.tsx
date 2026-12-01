@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { BookCheck, Lock, Maximize, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { BookCheck, Lock, Maximize, X, ChevronLeft, ChevronRight, FileDown, Loader2 } from "lucide-react";
 import { Panel, Btn } from "@/components/Shell";
 import { MathText, FigureImage } from "@/components/MathText";
 import { enterFullscreen } from "@/lib/fullscreen";
 import { QUIZ_MAX_WARNINGS } from "@/lib/quiz-rules";
+import { downloadPaperPdf } from "@/lib/paper-pdf";
 import { studentQuizList, studentQuizReview } from "@/lib/quiz.functions";
 import type { PublicStudent } from "@/lib/students.functions";
 
@@ -55,6 +56,16 @@ function QuizReview({ student, quizId, onClose }: { student: PublicStudent; quiz
   const [index, setIndex] = useState(0);
   const { data, error } = useQuery({ queryKey: ["quiz-review", quizId, student.id], queryFn: () => fn({ data: { name: student.name, id: student.id, token: student.sessionToken ?? "", quizId } }), retry: false });
   const current = data?.paper[index];
+  const printRef = useRef<HTMLDivElement>(null);
+  const [pdf, setPdf] = useState<"idle" | "making" | "error">("idle");
+  const makePdf = async () => {
+    if (!data || pdf === "making") return;
+    setPdf("making");
+    // Render the printable copy first, then capture it.
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    try { if (printRef.current) await downloadPaperPdf(printRef.current, `${data.title.replace(/[^\w\- ]+/g, "").trim() || "test"} - ${data.studentCode}.pdf`); setPdf("idle"); }
+    catch { setPdf("error"); }
+  };
   const isCorrect = (id: string) => data?.answers[id] !== undefined && data?.answers[id] === data?.correct[id];
   const nextMistake = () => {
     if (!data) return;
@@ -65,10 +76,14 @@ function QuizReview({ student, quizId, onClose }: { student: PublicStudent; quiz
       <div className="mx-auto max-w-3xl space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="break-words text-lg font-bold">{data?.title ?? "Quiz results"}</h2>
-          <Btn variant="ghost" onClick={onClose}><X className="h-4 w-4" />Close</Btn>
+          <div className="flex shrink-0 gap-2">
+            {data && <Btn variant="accent" disabled={pdf === "making"} onClick={() => void makePdf()}>{pdf === "making" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}Download Exam PDF</Btn>}
+            <Btn variant="ghost" onClick={onClose}><X className="h-4 w-4" />Close</Btn>
+          </div>
         </div>
         {error && <p className="text-sm text-destructive">{error instanceof Error ? error.message : "Could not load the results."}</p>}
         {!data && !error && <p className="text-muted-foreground">Loading…</p>}
+        {pdf === "error" && <p role="alert" className="text-sm text-destructive">Could not make the PDF. Please try again.</p>}
         {data && <>
           <div className="glass p-5 text-center">
             <p className="text-4xl font-bold text-primary">{data.score} / {data.total}</p>
@@ -93,6 +108,10 @@ function QuizReview({ student, quizId, onClose }: { student: PublicStudent; quiz
                     </li>
                   ))}
                 </ul>
+                {data.notes[q.id] && <div className="mt-3 rounded-lg border border-accent/40 bg-accent/5 p-3 text-sm">
+                  {data.notes[q.id]!.unit && <p className="mb-1 text-xs font-semibold text-accent">{data.notes[q.id]!.unit}</p>}
+                  {data.notes[q.id]!.explanation && <MathText text={data.notes[q.id]!.explanation} />}
+                </div>}
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   <Btn variant="ghost" disabled={index === 0} onClick={() => setIndex(index - 1)}><ChevronLeft className="h-4 w-4" />Previous</Btn>
                   {data.paper.some((q) => !isCorrect(q.id)) && <Btn variant="ghost" onClick={nextMistake}>Next mistake</Btn>}
@@ -101,8 +120,49 @@ function QuizReview({ student, quizId, onClose }: { student: PublicStudent; quiz
               </div>
             );
           })()}
+          {pdf === "making" && <PrintablePaper refEl={printRef} data={data} />}
         </>}
       </div>
+    </div>
+  );
+}
+
+type ReviewData = { title: string; subject: string; studentName: string; studentCode: string; section: string; score: number; total: number; answers: Record<string, number>; correct: Record<string, number>; notes: Record<string, { unit: string; explanation: string }>; paper: { id: string; text: string; marks: number; passage: string | null; figureUrl: string | null; choices: { value: number; label: string | undefined }[] }[] };
+
+/** Off-screen white copy of the paper (school header, questions, answers, explanations) that the PDF is drawn from. */
+function PrintablePaper({ data, refEl }: { data: ReviewData; refEl: RefObject<HTMLDivElement | null> }) {
+  const ink = { color: "#111827" }; const soft = { color: "#4b5563" };
+  let lastPassage: string | null = null;
+  return (
+    <div ref={refEl} aria-hidden style={{ position: "fixed", left: -10000, top: 0, width: 760, background: "#ffffff", padding: 8, fontSize: 14, lineHeight: 1.45, ...ink }}>
+      <div data-pdf-block style={{ padding: "8px 4px 12px", borderBottom: "2px solid #1e3a8a", display: "flex", gap: 14, alignItems: "center" }}>
+        <img src="/school-logo.jpg" alt="" style={{ width: 64, height: 64, objectFit: "contain" }} />
+        <div style={{ flex: 1 }}>
+          <div style={{ fontSize: 18, fontWeight: 700, color: "#1e3a8a" }}>Burka Harbu Special Secondary School</div>
+          <div style={{ fontWeight: 600 }}>{data.title} · {data.subject}</div>
+          <div style={soft}>{data.studentName} · {data.studentCode} · Grade {data.section}</div>
+        </div>
+        <div style={{ textAlign: "right" }}><div style={{ fontSize: 22, fontWeight: 700, color: "#1e3a8a" }}>{data.score} / {data.total}</div><div style={soft}>{data.total ? Math.round(data.score * 100 / data.total) : 0}%</div></div>
+      </div>
+      {data.paper.map((q, i) => {
+        const mine = data.answers[q.id]; const right = data.correct[q.id]; const ok = mine !== undefined && mine === right;
+        const showPassage = !!q.passage && q.passage !== lastPassage; lastPassage = q.passage;
+        const note = data.notes[q.id];
+        return (
+          <div key={q.id} data-pdf-block style={{ padding: "10px 4px", borderBottom: "1px solid #e5e7eb" }}>
+            {showPassage && <div style={{ marginBottom: 8, padding: 8, background: "#f3f4f6", borderRadius: 6 }}><MathText text={q.passage ?? ""} /></div>}
+            {q.figureUrl && <img src={q.figureUrl} alt="" style={{ maxHeight: 260, maxWidth: "100%", marginBottom: 6 }} />}
+            <div style={{ display: "flex", gap: 6 }}><b>{i + 1}.</b><div style={{ flex: 1 }}><MathText text={q.text} /></div><span style={{ fontSize: 12, fontWeight: 600, color: ok ? "#047857" : "#b91c1c" }}>{ok ? "Correct" : mine === undefined ? "Not answered" : "Wrong"} · {q.marks} mark{q.marks === 1 ? "" : "s"}</span></div>
+            <div style={{ marginTop: 4, paddingLeft: 18 }}>
+              {q.choices.map((c, j) => <div key={c.value} style={{ padding: "2px 6px", borderRadius: 4, background: c.value === right ? "#d1fae5" : c.value === mine ? "#fee2e2" : "transparent" }}><b>{"ABCD"[j]}.</b> <MathText text={c.label ?? ""} />{c.value === right ? "  ✓ correct answer" : c.value === mine ? "  ✗ your answer" : ""}</div>)}
+            </div>
+            {note && <div style={{ marginTop: 6, padding: 8, borderLeft: "3px solid #0891b2", background: "#ecfeff" }}>
+              {note.unit && <div style={{ fontSize: 12, fontWeight: 700, color: "#0e7490" }}>{note.unit}</div>}
+              {note.explanation && <MathText text={note.explanation} />}
+            </div>}
+          </div>
+        );
+      })}
     </div>
   );
 }

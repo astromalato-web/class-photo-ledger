@@ -131,7 +131,7 @@ export function TeacherQuizzes({ auth, banks }: { auth: Auth; banks: Bank[] }) {
                 <ul className="space-y-2">{[...q.requests.filter((r) => r.kind === "help"), ...q.requests.filter((r) => r.kind !== "help")].map((r) => <li key={r.id} className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/5 p-3">
                   {r.kind === "help" ? <LifeBuoy className="mt-1 h-4 w-4 shrink-0 text-warning" /> : <Flag className="mt-1 h-4 w-4 shrink-0 text-warning" />}
                   <div className="min-w-0 flex-1 text-sm"><p className="break-words">{r.message}</p><time className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString()}</time></div>
-                  <Btn variant="ghost" className="h-8 w-8 shrink-0 p-0" title="Remove request" aria-label="Remove test request" disabled={busy} onClick={() => run(() => dismissRequest({ data: { ...cred, quizId: q.id, requestId: r.id } }), "Request removed.")}><Trash2 className="h-4 w-4" /></Btn>
+                  <Btn variant="danger" className="shrink-0 px-2.5 py-1 text-xs" title="Remove request" aria-label="Remove test request" disabled={busy} onClick={() => run(() => dismissRequest({ data: { ...cred, quizId: q.id, requestId: r.id } }), "Request removed.")}><Trash2 className="h-3.5 w-3.5" />Remove</Btn>
                 </li>)}</ul>
               </section>}
               <label className="mb-3 flex items-center gap-2 text-sm"><input type="checkbox" aria-label={`Select ${q.title} for Excel`} checked={selected.includes(q.id)} onChange={(e) => setSelected(e.target.checked ? [...selected, q.id] : selected.filter((id) => id !== q.id))} />Select for Excel</label>
@@ -149,8 +149,8 @@ export function TeacherQuizzes({ auth, banks }: { auth: Auth; banks: Bank[] }) {
                   ? <Btn variant="ghost" className="py-1 text-xs" disabled={busy} onClick={() => run(() => act({ data: { ...cred, quizId: q.id, action: "hide" } }), "Results hidden from students.")}><EyeOff className="h-3.5 w-3.5" />Hide results</Btn>
                   : <Btn className="py-1 text-xs" disabled={busy} onClick={() => run(() => act({ data: { ...cred, quizId: q.id, action: "release" } }), "Results released. Students can see their score and the right answers.")}><Eye className="h-3.5 w-3.5" />Release results</Btn>}
                 {confirmDel === q.id
-                  ? <><Btn variant="ghost" className="py-1 text-xs text-destructive" disabled={busy} onClick={() => run(() => act({ data: { ...cred, quizId: q.id, action: "delete" } }), "Quiz deleted.")}>Yes, delete with its marks</Btn><Btn variant="ghost" className="py-1 text-xs" onClick={() => setConfirmDel(null)}>Cancel</Btn></>
-                  : <Btn variant="ghost" className="py-1 text-xs" onClick={() => setConfirmDel(q.id)}><Trash2 className="h-3.5 w-3.5" />Delete</Btn>}
+                  ? <><Btn variant="danger" className="py-1 text-xs" disabled={busy} onClick={() => run(() => act({ data: { ...cred, quizId: q.id, action: "delete" } }), "Quiz deleted.")}>Yes, delete with its marks</Btn><Btn variant="ghost" className="py-1 text-xs" onClick={() => setConfirmDel(null)}>Cancel</Btn></>
+                  : <Btn variant="danger" className="py-1 text-xs" onClick={() => setConfirmDel(q.id)}><Trash2 className="h-3.5 w-3.5" />Delete</Btn>}
                 <span className="ml-auto self-center text-xs text-muted-foreground">{done.length} finished · {q.attempts.length - done.length} writing{avg !== null ? ` · average ${avg}%` : ""}</span>
               </div>
               {!!q.lateStudents.length && <div className="mb-4 border-y border-border py-3">

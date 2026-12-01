@@ -16,3 +16,7 @@
 - [x] Remove bot help messages from inbox without destroying history
 - [x] Class-test Help and Report question, visible to the owning teacher
 - [x] Add Test action and individual test selector
+- [x] One exit = one warning (1, 2, then block); right-click blocked on exam screen
+- [x] Delete manual tests and class tests from the marks table and quiz list; bold visible Remove buttons
+- [x] Textbook unit + explanation per question; Download Exam PDF after results release (class tests)
+- [ ] Director exam review/PDF for students (no student answer review exists yet for Director exams)
