@@ -1,3 +1,4 @@
+import { ADMIN_ACTIONS, issueCapability, verifyCapability, type AdminAction } from "@/lib/admin-capability";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { normalizeName, requireRosterName, requireAdminPin } from "@/lib/identity";
@@ -206,6 +207,23 @@ export const studentSignOut = createServerFn({ method: "POST" })
 function checkPasscode(p: string) {
   requireAdminPin(p, process.env["IT_ADMIN_PASSCODE"]);
 }
+function capabilitySecret() {
+  const s = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  if (!s) throw new Error("Admin approvals are not configured.");
+  return s;
+}
+/** Sensitive IT Admin actions need the passcode plus a fresh approval issued for that exact action and target. */
+async function requireCapability(passcode: string, token: string, action: AdminAction, target: string) {
+  checkPasscode(passcode);
+  if (!(await verifyCapability(capabilitySecret(), token, action, target))) throw new Error("This approval has expired. Please try again.");
+}
+
+export const adminApproveAction = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ passcode: z.string().min(1).max(200), action: z.enum(ADMIN_ACTIONS), target: z.string().max(40) }).parse(d))
+  .handler(async ({ data }) => {
+    checkPasscode(data.passcode);
+    return { token: await issueCapability(capabilitySecret(), data.action, data.target) };
+  });
 
 export const adminSetRegistration = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ passcode: z.string().min(1).max(200), open: z.boolean(), regenerate: z.boolean().optional() }).parse(d))
@@ -232,9 +250,9 @@ export const adminListStudents = createServerFn({ method: "POST" })
   });
 
 export const adminDeleteStudent = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ passcode: z.string().min(1).max(200), id: z.string().min(3).max(30) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ passcode: z.string().min(1).max(200), capability: z.string().min(10).max(200), id: z.string().min(3).max(30) }).parse(d))
   .handler(async ({ data }) => {
-    checkPasscode(data.passcode);
+    await requireCapability(data.passcode, data.capability, "reset-face", data.id);
     const sb = await admin();
     const { data: row } = await sb.from("registered_students").select("photo_path").eq("student_code", data.id).maybeSingle();
     const { error } = await sb.from("registered_students").update({ face_verified: false, photo_path: "" }).eq("student_code", data.id);
@@ -356,9 +374,9 @@ export const adminAddRosterStudent = createServerFn({ method: "POST" })
 
 /** Remove a registration + photo so the student can re-register and re-verify their face. */
 export const adminResetFace = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ passcode: z.string().min(1).max(200), id: z.string().min(3).max(30) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ passcode: z.string().min(1).max(200), capability: z.string().min(10).max(200), id: z.string().min(3).max(30) }).parse(d))
   .handler(async ({ data }) => {
-    checkPasscode(data.passcode);
+    await requireCapability(data.passcode, data.capability, "reset-face", data.id);
     const sb = await admin();
     const { data: row } = await sb.from("registered_students").select("photo_path").eq("student_code", data.id).maybeSingle();
     if (!row) throw new Error("This student has no registration to reset.");
@@ -369,9 +387,9 @@ export const adminResetFace = createServerFn({ method: "POST" })
   });
 
 export const adminUploadTeachers = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ passcode: z.string().min(1).max(200), batch: z.string().trim().min(1).max(40), rows: z.array(teacherRowSchema).min(1).max(2000) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ passcode: z.string().min(1).max(200), capability: z.string().min(10).max(200), batch: z.string().trim().min(1).max(40), rows: z.array(teacherRowSchema).min(1).max(2000) }).parse(d))
   .handler(async ({ data }) => {
-    checkPasscode(data.passcode);
+    await requireCapability(data.passcode, data.capability, "upload-teachers", data.batch);
     const sb = await admin();
     const { data: existing, error } = await sb.from("school_roster").select("id,full_name,stream").eq("kind", "teacher");
     if (error) throw new Error("Could not read teachers.");
@@ -464,8 +482,8 @@ export const adminResetResultPin = createServerFn({ method: "POST" })
    if (error || !row) throw new Error("Could not reset this student's result passcode."); return { ok: true, pin };
  });
 export const adminSetStaffVisibility = createServerFn({ method: "POST" })
- .inputValidator((d: unknown) => z.object({ passcode: z.string().min(1).max(200), hidden: z.array(z.enum(["director","it-admin","teacher"])).max(3) }).parse(d))
- .handler(async ({ data }) => { checkPasscode(data.passcode); const sb = await admin(); const { error } = await sb.from("exam_settings").update({ hidden_staff_roles: data.hidden }).eq("id",1); if(error) throw new Error("Could not change page visibility."); return { ok:true }; });
+ .inputValidator((d: unknown) => z.object({ passcode: z.string().min(1).max(200), capability: z.string().min(10).max(200), hidden: z.array(z.enum(["director","it-admin","teacher"])).max(3) }).parse(d))
+ .handler(async ({ data }) => { await requireCapability(data.passcode, data.capability, "staff-visibility", [...data.hidden].sort().join(",")); const sb = await admin(); const { error } = await sb.from("exam_settings").update({ hidden_staff_roles: data.hidden }).eq("id",1); if(error) throw new Error("Could not change page visibility."); return { ok:true }; });
 
 /** IT Admin live sign-in monitor: every registered student with online status, device and last activity. */
 export const adminLiveMonitor = createServerFn({ method: "POST" })
@@ -496,9 +514,9 @@ export const adminLiveMonitor = createServerFn({ method: "POST" })
 
 /** Expected concurrency (20/40/60/80/All): 60+ switches exam devices to jittered 25s heartbeats. */
 export const adminSetConcurrency = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ passcode: z.string().min(1).max(200), level: z.number().int().nullable() }).refine((v) => (CONCURRENCY_LEVELS as readonly (number | null)[]).includes(v.level), "Choose 20, 40, 60, 80 or All").parse(d))
+  .inputValidator((d: unknown) => z.object({ passcode: z.string().min(1).max(200), capability: z.string().min(10).max(200), level: z.number().int().nullable() }).refine((v) => (CONCURRENCY_LEVELS as readonly (number | null)[]).includes(v.level), "Choose 20, 40, 60, 80 or All").parse(d))
   .handler(async ({ data }) => {
-    checkPasscode(data.passcode);
+    await requireCapability(data.passcode, data.capability, "concurrency", String(data.level));
     const sb = await admin();
     const { error } = await sb.from("exam_settings").update({ expected_concurrency: data.level }).eq("id", 1);
     if (error) throw new Error("Could not save the cohort size.");

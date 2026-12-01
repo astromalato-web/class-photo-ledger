@@ -3,11 +3,12 @@ import { useServerFn } from "@tanstack/react-start";
 import * as XLSX from "xlsx";
 import { Upload, UserPlus, X } from "lucide-react";
 import { Btn } from "@/components/Shell";
-import { adminUploadTeachers } from "@/lib/students.functions";
+import { adminUploadTeachers, adminApproveAction } from "@/lib/students.functions";
 import { teacherRowSchema, academicYear, type TeacherRow } from "@/lib/admin-rules";
 
 export function TeacherRosterTools({ passcode, onSaved }: { passcode: string; onSaved: () => Promise<void> }) {
   const save = useServerFn(adminUploadTeachers);
+  const approve = useServerFn(adminApproveAction);
   const file = useRef<HTMLInputElement>(null);
   const [adding, setAdding] = useState(false);
   const [rows, setRows] = useState<TeacherRow[] | null>(null);
@@ -47,7 +48,8 @@ export function TeacherRosterTools({ passcode, onSaved }: { passcode: string; on
         e.preventDefault(); setBusy(true); setError("");
         try {
           const uploadRows = rows ?? [teacherRowSchema.parse({ full_name: name, stream, gender, subjects })];
-          const result = await save({ data: { passcode, batch, rows: uploadRows } });
+          const { token } = await approve({ data: { passcode, action: "upload-teachers", target: batch.trim() } });
+          const result = await save({ data: { passcode, capability: token, batch, rows: uploadRows } });
           await onSaved(); setAdding(false); setRows(null); setName(""); setSubjects([]);
           setMessage(`${result.added} teachers added. ${result.skipped} duplicates skipped. Previous teachers kept.`);
         } catch(err) { setError(err instanceof Error ? err.message : "Could not add teachers."); } finally { setBusy(false); }

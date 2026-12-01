@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import * as XLSX from "xlsx";
 import { ScanFace, Trash2, RefreshCw, Pencil, Download, LockKeyhole, Search, X, Save, Users, BookOpen, Copy, BadgeCheck, KeyRound, Upload, UserPlus, RotateCcw } from "lucide-react";
 import { Btn, Avatar } from "@/components/Shell";
-import { adminDirectory, adminDeleteStudent, adminEditName, adminEditStudent, adminSetRegistration, adminUploadRoster, adminAddRosterStudent, adminResetFace, adminDeletePerson, adminEditTeacher, adminResetResultPin, adminSetStaffVisibility } from "@/lib/students.functions";
+import { adminDirectory, adminDeleteStudent, adminEditName, adminEditStudent, adminSetRegistration, adminUploadRoster, adminAddRosterStudent, adminResetFace, adminDeletePerson, adminEditTeacher, adminResetResultPin, adminSetStaffVisibility, adminApproveAction } from "@/lib/students.functions";
 import { academicYear, SUBJECTS, STAFF_PAGES, matchesClassFilter, classFilterOptions, type TeacherDetails, type StudentDetails } from "@/lib/admin-rules";
 import { EyeOff, Eye } from "lucide-react";
 import { adminResetStaffPassword } from "@/lib/exam.functions";
@@ -60,7 +60,9 @@ export function RegisteredStudents({ passcode, initial, onLock }: { passcode: st
   const resetPw = useServerFn(adminResetStaffPassword);
   const upload = useServerFn(adminUploadRoster);
   const addStudent = useServerFn(adminAddRosterStudent);
-  const resetFace = useServerFn(adminResetFace);
+  const resetFaceFn = useServerFn(adminResetFace);
+  const approve = useServerFn(adminApproveAction);
+  const resetFace = async ({ data }: { data: { passcode: string; id: string } }) => { const { token } = await approve({ data: { passcode: data.passcode, action: "reset-face", target: data.id } }); return resetFaceFn({ data: { ...data, capability: token } }); };
   const fileRef = useRef<HTMLInputElement>(null);
   const [pendingRows, setPendingRows] = useState<RosterRow[] | null>(null);
   const [batchName, setBatchName] = useState("");
@@ -91,7 +93,7 @@ export function RegisteredStudents({ passcode, initial, onLock }: { passcode: st
   const toggleHidden = async (page: (typeof STAFF_PAGES)[number], hide: boolean) => {
     const next = hide ? [...new Set([...hidden, page])] : hidden.filter((x) => x !== page);
     setError(""); setMessage("");
-    try { await setVisibility({ data: { passcode, hidden: next as (typeof STAFF_PAGES)[number][] } }); setDirectory({ ...directory, hiddenStaffRoles: next }); setMessage(hide ? `${PAGE_LABEL[page]} is now hidden. Open it with its direct link: ${window.location.origin}/${page}` : `${PAGE_LABEL[page]} is visible on the home page again.`); }
+    try { const hidden = next as (typeof STAFF_PAGES)[number][]; const { token } = await approve({ data: { passcode, action: "staff-visibility", target: [...hidden].sort().join(",") } }); await setVisibility({ data: { passcode, capability: token, hidden } }); setDirectory({ ...directory, hiddenStaffRoles: next }); setMessage(hide ? `${PAGE_LABEL[page]} is now hidden. Open it with its direct link: ${window.location.origin}/${page}` : `${PAGE_LABEL[page]} is visible on the home page again.`); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not change page visibility."); }
   };
   const people: Person[] = view === "registered" ? directory.registered.map((s) => ({ ...s, subjects: [], target: "registered", kind: "student", batch: directory.roster.find((r) => r.id === s.id)?.batch })) : directory.roster.filter((r) => r.kind === (view === "teachers" ? "teacher" : "student")).map((r) => { const reg = directory.registered.find((x) => x.id === r.id); return { id: r.id, name: r.full_name, grade: r.grade, section: r.section, stream: r.stream, gender: r.gender, subjects: r.subjects, photoUrl: reg?.photoUrl ?? null, verified: !!reg?.verified, createdAt: reg?.createdAt ?? null, target: "roster", kind: r.kind === "teacher" ? "teacher" : "student", batch: r.batch }; });

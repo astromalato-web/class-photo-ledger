@@ -5,13 +5,14 @@ import { Activity, Search, Gauge, Smartphone, Monitor } from "lucide-react";
 import { Panel, Btn } from "@/components/Shell";
 import { PhonePermission } from "@/components/PhonePermission";
 import { RoomCodes } from "@/components/RoomCodes";
-import { adminLiveMonitor, adminSetConcurrency } from "@/lib/students.functions";
+import { adminLiveMonitor, adminSetConcurrency, adminApproveAction } from "@/lib/students.functions";
 import { agoLabel, CONCURRENCY_LEVELS, syncPlan, matchesSection } from "@/lib/room-rules";
 
 /** IT Admin: who is online, on which device/app version and when they were last heard from. */
 export function LiveMonitor({ passcode }: { passcode: string }) {
   const fn = useServerFn(adminLiveMonitor);
   const setLevel = useServerFn(adminSetConcurrency);
+  const approve = useServerFn(adminApproveAction);
   const qc = useQueryClient();
   const { data, error } = useQuery({ queryKey: ["live-monitor"], queryFn: () => fn({ data: { passcode } }), refetchInterval: 5000 });
   const [section, setSection] = useState("all");
@@ -34,7 +35,7 @@ export function LiveMonitor({ passcode }: { passcode: string }) {
         <p className="mb-3 text-xs text-muted-foreground">How many students will be online at once? For 60, 80 or All, exam phones sync every 25 s with random spacing instead of every 15 s, cutting server load by about 40% while live status stays accurate. Submissions always go first.</p>
         <div className="flex flex-wrap gap-2">
           {CONCURRENCY_LEVELS.map((l) => { const on = data.concurrency === l; return (
-            <Btn key={String(l)} variant={on ? "primary" : "ghost"} className="px-4 py-1.5" disabled={busy} aria-pressed={on} onClick={async () => { setBusy(true); setErr(""); try { await setLevel({ data: { passcode, level: l } }); await qc.invalidateQueries({ queryKey: ["live-monitor"] }); } catch (e) { setErr(e instanceof Error ? e.message : "Could not save."); } finally { setBusy(false); } }}>{l ?? "All"}</Btn>
+            <Btn key={String(l)} variant={on ? "primary" : "ghost"} className="px-4 py-1.5" disabled={busy} aria-pressed={on} onClick={async () => { setBusy(true); setErr(""); try { const { token } = await approve({ data: { passcode, action: "concurrency", target: String(l) } }); await setLevel({ data: { passcode, capability: token, level: l } }); await qc.invalidateQueries({ queryKey: ["live-monitor"] }); } catch (e) { setErr(e instanceof Error ? e.message : "Could not save."); } finally { setBusy(false); } }}>{l ?? "All"}</Btn>
           ); })}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Now: heartbeat every {plan.heartbeatMs / 1000} s with up to {plan.jitterMs / 1000} s random spacing.</p>
