@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { teacherMarksTable, teacherAddTest, teacherSetTestMark, teacherDeleteTest } from "@/lib/marks.functions";
-import { downloadMarksExcel, totalsFor } from "@/lib/quiz-export";
+import { downloadMarksExcel, totalsFor, marksColumnsFor, type MarksCategory } from "@/lib/quiz-export";
 import { FileUp, Download, PenSquare, Send, Trash2, Plus, Lock, Save, Flag, KeyRound, LogOut, Table2, Search, Loader2, BookOpen, ImagePlus, X, Sigma, Calculator, ListX, BookCheck } from "lucide-react";
 import { MathText, FigureImage, GivenSheet } from "@/components/MathText";
 import { hasMath } from "@/lib/math-text";
@@ -398,6 +398,7 @@ function Marks({ auth }: { auth: { tid: string; pw: string } }) {
   const key = ["teacher-marks-table", auth.tid];
   const { data, error } = useQuery({ queryKey: key, queryFn: () => fn({ data: cred }), refetchInterval: 20000 });
   const [tab, setTab] = useState("all"); const [q, setQ] = useState("");
+  const [category, setCategory] = useState<MarksCategory>("exam");
   const [picked, setPicked] = useState<string[]>([]);
   const [adding, setAdding] = useState(false); const [newTitle, setNewTitle] = useState(""); const [newMax, setNewMax] = useState(10);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [confirmDel, setConfirmDel] = useState<string | null>(null);
@@ -407,7 +408,7 @@ function Marks({ auth }: { auth: { tid: string; pw: string } }) {
   const sections = [...new Set(data.students.map((s) => s.section))].sort();
   const term = q.trim().toLowerCase().replace(/[\s-]/g, "");
   const rows = data.students.filter((s) => (tab === "all" || s.section === tab) && (!term || `${s.name}${s.code}`.toLowerCase().replace(/[\s-]/g, "").includes(term)));
-  const cols = data.columns;
+  const cols = marksColumnsFor(data.columns, category);
   const maxes = cols.map((c) => c.max);
   const markOf = (k: string, code: string) => data.marks[k]?.[code];
   const exportCols = cols.filter((c) => picked.includes(c.key));
@@ -415,14 +416,22 @@ function Marks({ auth }: { auth: { tid: string; pw: string } }) {
   return (
     <Panel title={`My students' marks · ${data.stream}`} icon={<Table2 className="h-4 w-4" />}
       action={<Btn variant="ghost" className="px-2.5 py-1 text-xs" disabled={!exportCols.length} onClick={() => downloadMarksExcel({ columns: exportCols, rows: rows.map((s) => ({ code: s.code, name: s.name, section: s.section, marks: exportCols.map((c) => markOf(c.key, s.code) ?? null) })) })}><Download className="h-3.5 w-3.5" />Excel ({exportCols.length} selected)</Btn>}>
-      <p className="mb-3 text-xs text-muted-foreground">{data.subjects.join(" and ")} · Director exams, your class quizzes and the tests you record here. Tick the box above a column to include it in the Excel download.</p>
+      <p className="mb-3 text-xs text-muted-foreground">{data.subjects.join(" and ")}</p>
+      <div role="tablist" aria-label="Mark categories" className="mb-3 flex flex-wrap gap-1 rounded-2xl border border-border bg-secondary/50 p-1">
+        {([
+          { kind: "exam", label: "Director Exams", icon: BookOpen },
+          { kind: "quiz", label: "Class Quizzes", icon: BookCheck },
+          { kind: "manual", label: "Manual Tests", icon: PenSquare },
+          { kind: "all", label: "All Marks", icon: Table2 },
+        ] as const).map((item) => <Btn key={item.kind} role="tab" aria-selected={category === item.kind} type="button" variant={category === item.kind ? "primary" : "ghost"} className="px-3 py-1.5 text-xs" onClick={() => { setCategory(item.kind); setPicked([]); setConfirmDel(null); setAdding(false); }}><item.icon className="h-3.5 w-3.5" />{item.label}</Btn>)}
+      </div>
       <div role="tablist" aria-label="Students" className="mb-3 flex flex-wrap gap-1 rounded-2xl border border-border bg-secondary/50 p-1">
         {["all", ...sections].map((t) => <button key={t} role="tab" aria-selected={tab === t} type="button" onClick={() => setTab(t)} className={`rounded-full px-3 py-1.5 text-xs font-medium ${tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{t === "all" ? "All Students" : `Section ${t} · ${streamOf(t)}`}</button>)}
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="relative w-full max-w-xs"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><input aria-label="Search student" className="field pl-9" placeholder="Search name or ID" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         {!adding ? <Btn variant="ghost" className="px-2.5 py-1.5 text-xs" onClick={() => setAdding(true)}><Plus className="h-3.5 w-3.5" />Add Test</Btn> : (
-          <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void run(async () => { await addTest({ data: { ...cred, title: newTitle.trim(), maxMarks: newMax } }); setAdding(false); setNewTitle(""); }); }}>
+          <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void run(async () => { await addTest({ data: { ...cred, title: newTitle.trim(), maxMarks: newMax } }); setAdding(false); setNewTitle(""); setCategory("manual"); setPicked([]); }); }}>
             <input className="field w-40 py-1.5" placeholder="Test name" aria-label="New test name" value={newTitle} maxLength={80} onChange={(e) => setNewTitle(e.target.value)} required />
             <label className="flex items-center gap-1 text-xs text-muted-foreground">out of<input type="number" className="field w-20 py-1.5" aria-label="Out of" min={1} max={1000} value={newMax} onChange={(e) => setNewMax(Math.max(1, Math.min(1000, +e.target.value || 1)))} /></label>
             <Btn className="px-2.5 py-1.5 text-xs" disabled={busy}>Add</Btn><Btn type="button" variant="ghost" className="px-2.5 py-1.5 text-xs" onClick={() => setAdding(false)}>Cancel</Btn>
@@ -456,7 +465,7 @@ function Marks({ auth }: { auth: { tid: string; pw: string } }) {
             <td className={`p-2 font-semibold ${t.average === null ? "" : t.average >= 50 ? "text-accent" : "text-destructive"}`}>{t.average === null ? "—" : `${t.average}%`}</td>
           </tr>;
         })}</tbody>
-      </table>{!rows.length && <p className="py-6 text-center text-muted-foreground">No students in this list.</p>}</div>
+      </table>{!cols.length && <p className="py-6 text-center text-muted-foreground">No marks in this category yet.</p>}{!rows.length && <p className="py-6 text-center text-muted-foreground">No students in this list.</p>}</div>
     </Panel>
   );
 }

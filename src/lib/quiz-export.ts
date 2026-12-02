@@ -1,5 +1,12 @@
 import * as XLSX from "xlsx";
 
+export type MarksCategory = "all" | "exam" | "quiz" | "manual";
+
+/** Keep table totals and Excel selection scoped to the same visible category. */
+export function marksColumnsFor<T extends { kind: Exclude<MarksCategory, "all"> }>(columns: T[], category: MarksCategory) {
+  return columns.filter((column) => category === "all" || column.kind === category);
+}
+
 type Attempt = { code: string; name: string; section: string; status: string; score: number | null; total: number | null; submittedAt: string | null };
 export type ExportQuiz = { id: string; title: string; subject: string; createdAt: string; marks: number; attempts: Attempt[] };
 

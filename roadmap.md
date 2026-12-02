@@ -6,6 +6,7 @@
 - [x] Class tests: selected students, +5/+10 min (all or one), retake reset, award-mark bonus
 - [x] IT Admin Live Sign-in Monitor and cohort speed optimizer (20/40/60/80/All)
 - [x] Unified teacher marks table with section tabs, Test 1… columns, Add Test, multi-test Excel with total/average
+- [x] Separate teacher marks by Director Exams, Class Quizzes and Manual Tests, with category-scoped totals and Excel export
 - [x] Paper scanner on GPT-5.6 Terra (GPT-5 Mini replacement)
 - [x] Staff passwords and Telegram bot token saved
 - [x] Published; bot webhook re-pointed at the new live address (class-photo-ledger.lovable.app)
