@@ -4,6 +4,13 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The deployment badge must not open another tab during a student's timed exam or class quiz. */
+body.exam-active #lovable-badge {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
 @theme inline {
   --font-display: "Sora", sans-serif;
   --font-sans: "Manrope", sans-serif;

@@ -43,3 +43,4 @@ use the editor.
 - Class-test help and reports live in private `quiz_requests`, read and dismissed only by the owning teacher, keeping them separate from Director alerts; inbox removal is archival, including bot help messages.
 - Teacher class tests use a selected-test view and an Add Test dialog, preserving copied papers and independent saved marks when switching tests.
 - Vercel only proxies to the Lovable-published site (`vercel.json`); Cloud server keys can't leave Lovable.
+- The shared student Exam screen owns the `exam-active` body class only while a loaded paper is unfinished, with effect cleanup; global CSS hides the deployment badge in that state to prevent accidental departures without changing visibility elsewhere.

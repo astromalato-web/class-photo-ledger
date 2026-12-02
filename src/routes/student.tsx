@@ -509,6 +509,13 @@ function Exam({ student, onExit, onReauth, quizId = null }: { student: PublicStu
   const syncingRef = useRef(false);
   const queuedRef = useRef<{ violation?: "fullscreen" | "focus"; submit?: boolean } | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Keep the published-site badge out of the timed paper, including pauses and temporary disconnections.
+  const examActive = !!paper?.paper.length && !ended;
+  useEffect(() => {
+    if (!examActive) return;
+    document.body.classList.add("exam-active");
+    return () => document.body.classList.remove("exam-active");
+  }, [examActive]);
   // Keep a copy on this device so a power cut or lost internet never loses answers or the current question.
   useEffect(() => {
     if (!backupKey.current || ended) return;
