@@ -68,6 +68,11 @@ function clearStoredSession() {
 }
 
 function StudentPage() {
+  // Hide the deployment badge on the whole student portal so it is never tapped by mistake.
+  useEffect(() => {
+    document.body.classList.add("student-portal");
+    return () => document.body.classList.remove("student-portal");
+  }, []);
   const [student, setStudent] = useState<PublicStudent | null>(null);
   const [mode, setMode] = useState<"home" | "exam" | "results">("home");
   const [quizId, setQuizId] = useState<string | null>(null);

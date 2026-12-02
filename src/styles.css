@@ -5,7 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 /* The deployment badge must not open another tab during a student's timed exam or class quiz. */
-body.exam-active #lovable-badge {
+body.exam-active #lovable-badge,
+body.student-portal #lovable-badge {
   display: none !important;
   visibility: hidden !important;
   pointer-events: none !important;
