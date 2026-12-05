@@ -15,6 +15,8 @@ import katexCss from "katex/dist/katex.min.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ScrollHelper } from "../components/ScrollHelper";
 import { AppUpdateGate, OfflineNotice } from "../components/Shell";
+import { SchoolProvider, SchoolAccessGate } from "@/components/SchoolContext";
+import { schoolContextOptions } from "@/lib/school-queries";
 
 function NotFoundComponent() {
   return (
@@ -77,6 +79,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  loader: ({ context }) => context.queryClient.ensureQueryData(schoolContextOptions),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -133,11 +136,13 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <SchoolProvider>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <SchoolAccessGate><Outlet /></SchoolAccessGate>
       <AppUpdateGate />
       <OfflineNotice />
       <ScrollHelper />
+      </SchoolProvider>
     </QueryClientProvider>
   );
 }

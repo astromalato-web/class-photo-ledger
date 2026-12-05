@@ -21,3 +21,11 @@
 - [x] Delete manual tests and class tests from the marks table and quiz list; bold visible Remove buttons
 - [x] Textbook unit + explanation per question; Download Exam PDF after results release (class tests)
 - [ ] Director exam review/PDF for students (no student answer review exists yet for Director exams)
+
+## Multi-school rollout — foundation
+- [x] Create a private school registry and assign existing data to Burka Harbu without changing existing identities or credentials
+- [x] Add school-code selection, school branding and administrator school registration
+- [x] Keep new schools pending and reject their access to legacy academic data until full school-specific exam controls are ready
+- [x] Verify preservation, access boundaries, school selection and existing regression tests
+
+This foundation does not activate additional schools: school-specific credentials, composite identities, private media ownership and all exam-control RPCs must be isolated before a future activation release.

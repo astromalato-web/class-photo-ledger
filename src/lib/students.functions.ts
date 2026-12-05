@@ -13,6 +13,8 @@ const clientSchema = z.object({ kind: z.string().max(30), version: z.string().ma
 const PIN_GUARD_COOKIE = "bh_pin_guard";
 
 async function admin() {
+  const { requireLegacySchool } = await import("@/lib/schools.server");
+  requireLegacySchool();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
@@ -221,6 +223,8 @@ async function requireCapability(passcode: string, token: string, action: AdminA
 export const adminApproveAction = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ passcode: z.string().min(1).max(200), action: z.enum(ADMIN_ACTIONS), target: z.string().max(40) }).parse(d))
   .handler(async ({ data }) => {
+    const { requireLegacySchool } = await import("@/lib/schools.server");
+    requireLegacySchool();
     checkPasscode(data.passcode);
     return { token: await issueCapability(capabilitySecret(), data.action, data.target) };
   });

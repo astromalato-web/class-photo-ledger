@@ -24,8 +24,9 @@ export type Database = {
           entry_window_sec: number | null
           given: string | null
           id: string
-          questions: Json
+          questions: NonNullable<Json>
           results_released: boolean
+          school_id: string
           sections: string[]
           selected_codes: string[] | null
           status: string
@@ -34,6 +35,7 @@ export type Database = {
           teacher_id: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           bank_id?: string | null
           bonus_questions?: string[]
@@ -43,8 +45,9 @@ export type Database = {
           entry_window_sec?: number | null
           given?: string | null
           id?: string
-          questions?: Json
+          questions?: NonNullable<Json>
           results_released?: boolean
+          school_id?: string
           sections?: string[]
           selected_codes?: string[] | null
           status?: string
@@ -62,8 +65,9 @@ export type Database = {
           entry_window_sec?: number | null
           given?: string | null
           id?: string
-          questions?: Json
+          questions?: NonNullable<Json>
           results_released?: boolean
+          school_id?: string
           sections?: string[]
           selected_codes?: string[] | null
           status?: string
@@ -72,11 +76,19 @@ export type Database = {
           teacher_id?: string
           title?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "class_quizzes_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       exam_attempts: {
         Row: {
-          answers: Json
+          answers: NonNullable<Json>
           bank_id: string
           bonus_questions: string[]
           current_question: number
@@ -88,6 +100,7 @@ export type Database = {
           practice: boolean
           results_reset_at: string | null
           round: number
+          school_id: string
           score: number | null
           started_at: string
           status: string
@@ -96,8 +109,9 @@ export type Database = {
           total: number | null
           violations: number
         }
+        ComputedFields: never
         Insert: {
-          answers?: Json
+          answers?: NonNullable<Json>
           bank_id: string
           bonus_questions?: string[]
           current_question?: number
@@ -109,6 +123,7 @@ export type Database = {
           practice?: boolean
           results_reset_at?: string | null
           round: number
+          school_id?: string
           score?: number | null
           started_at?: string
           status?: string
@@ -118,7 +133,7 @@ export type Database = {
           violations?: number
         }
         Update: {
-          answers?: Json
+          answers?: NonNullable<Json>
           bank_id?: string
           bonus_questions?: string[]
           current_question?: number
@@ -130,6 +145,7 @@ export type Database = {
           practice?: boolean
           results_reset_at?: string | null
           round?: number
+          school_id?: string
           score?: number | null
           started_at?: string
           status?: string
@@ -144,6 +160,13 @@ export type Database = {
             columns: ["bank_id"]
             isOneToOne: false
             referencedRelation: "question_banks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_attempts_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
             referencedColumns: ["id"]
           },
           {
@@ -165,10 +188,12 @@ export type Database = {
           message: string
           question_id: string | null
           round: number | null
+          school_id: string
           student_code: string
           teacher_dismissed_at: string | null
           teacher_id: string | null
         }
+        ComputedFields: never
         Insert: {
           bank_id?: string | null
           created_at?: string
@@ -178,6 +203,7 @@ export type Database = {
           message: string
           question_id?: string | null
           round?: number | null
+          school_id?: string
           student_code: string
           teacher_dismissed_at?: string | null
           teacher_id?: string | null
@@ -191,26 +217,47 @@ export type Database = {
           message?: string
           question_id?: string | null
           round?: number | null
+          school_id?: string
           student_code?: string
           teacher_dismissed_at?: string | null
           teacher_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "exam_events_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       exam_rounds: {
         Row: {
           archived_at: string | null
           round: number
+          school_id: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           round: number
+          school_id?: string
         }
         Update: {
           archived_at?: string | null
           round?: number
+          school_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "exam_rounds_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       exam_settings: {
         Row: {
@@ -230,14 +277,17 @@ export type Database = {
           registration_code: string | null
           registration_open: boolean
           results_published: boolean
-          room_codes: Json
+          room_codes: NonNullable<Json>
           sat_enabled: boolean
           scheduled_close: string | null
           scheduled_start: string | null
+          school_id: string
           selected_student_codes: string[] | null
           social_bank_id: string | null
           updated_at: string
+          exam_everyone_finished: boolean | null
         }
+        ComputedFields: "exam_everyone_finished"
         Insert: {
           active_bank_id?: string | null
           auto_close?: boolean
@@ -255,10 +305,11 @@ export type Database = {
           registration_code?: string | null
           registration_open?: boolean
           results_published?: boolean
-          room_codes?: Json
+          room_codes?: NonNullable<Json>
           sat_enabled?: boolean
           scheduled_close?: string | null
           scheduled_start?: string | null
+          school_id?: string
           selected_student_codes?: string[] | null
           social_bank_id?: string | null
           updated_at?: string
@@ -280,15 +331,23 @@ export type Database = {
           registration_code?: string | null
           registration_open?: boolean
           results_published?: boolean
-          room_codes?: Json
+          room_codes?: NonNullable<Json>
           sat_enabled?: boolean
           scheduled_close?: string | null
           scheduled_start?: string | null
+          school_id?: string
           selected_student_codes?: string[] | null
           social_bank_id?: string | null
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "exam_settings_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "exam_settings_social_bank_id_fkey"
             columns: ["social_bank_id"]
@@ -303,7 +362,8 @@ export type Database = {
           created_at: string
           given: string | null
           id: string
-          questions: Json
+          questions: NonNullable<Json>
+          school_id: string
           status: string
           subject: string
           target_stream: string | null
@@ -311,11 +371,13 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           given?: string | null
           id?: string
-          questions?: Json
+          questions?: NonNullable<Json>
+          school_id?: string
           status?: string
           subject: string
           target_stream?: string | null
@@ -327,7 +389,8 @@ export type Database = {
           created_at?: string
           given?: string | null
           id?: string
-          questions?: Json
+          questions?: NonNullable<Json>
+          school_id?: string
           status?: string
           subject?: string
           target_stream?: string | null
@@ -336,6 +399,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "question_banks_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "question_banks_teacher_id_fkey"
             columns: ["teacher_id"]
@@ -347,13 +417,14 @@ export type Database = {
       }
       quiz_attempts: {
         Row: {
-          answers: Json
+          answers: NonNullable<Json>
           blocked_at: string | null
           current_question: number
           deadline_at: string
           id: string
           last_seen_at: string | null
           quiz_id: string
+          school_id: string
           score: number | null
           started_at: string
           status: string
@@ -362,14 +433,16 @@ export type Database = {
           total: number | null
           violations: number
         }
+        ComputedFields: never
         Insert: {
-          answers?: Json
+          answers?: NonNullable<Json>
           blocked_at?: string | null
           current_question?: number
           deadline_at: string
           id?: string
           last_seen_at?: string | null
           quiz_id: string
+          school_id?: string
           score?: number | null
           started_at?: string
           status?: string
@@ -379,13 +452,14 @@ export type Database = {
           violations?: number
         }
         Update: {
-          answers?: Json
+          answers?: NonNullable<Json>
           blocked_at?: string | null
           current_question?: number
           deadline_at?: string
           id?: string
           last_seen_at?: string | null
           quiz_id?: string
+          school_id?: string
           score?: number | null
           started_at?: string
           status?: string
@@ -403,6 +477,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "quiz_attempts_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "quiz_attempts_student_code_fkey"
             columns: ["student_code"]
             isOneToOne: false
@@ -415,16 +496,20 @@ export type Database = {
         Row: {
           granted_at: string
           quiz_id: string
+          school_id: string
           student_code: string
         }
+        ComputedFields: never
         Insert: {
           granted_at?: string
           quiz_id: string
+          school_id?: string
           student_code: string
         }
         Update: {
           granted_at?: string
           quiz_id?: string
+          school_id?: string
           student_code?: string
         }
         Relationships: [
@@ -433,6 +518,13 @@ export type Database = {
             columns: ["quiz_id"]
             isOneToOne: false
             referencedRelation: "class_quizzes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_entry_permissions_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
             referencedColumns: ["id"]
           },
           {
@@ -453,8 +545,10 @@ export type Database = {
           message: string
           question_id: string | null
           quiz_id: string
+          school_id: string
           student_code: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dismissed_at?: string | null
@@ -463,6 +557,7 @@ export type Database = {
           message: string
           question_id?: string | null
           quiz_id: string
+          school_id?: string
           student_code: string
         }
         Update: {
@@ -473,6 +568,7 @@ export type Database = {
           message?: string
           question_id?: string | null
           quiz_id?: string
+          school_id?: string
           student_code?: string
         }
         Relationships: [
@@ -481,6 +577,13 @@ export type Database = {
             columns: ["quiz_id"]
             isOneToOne: false
             referencedRelation: "class_quizzes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_requests_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
             referencedColumns: ["id"]
           },
         ]
@@ -501,6 +604,7 @@ export type Database = {
           pin_locked_until: string | null
           results_pin_hash: string | null
           roster_id: string | null
+          school_id: string
           section: string
           session_seen_at: string | null
           session_token: string | null
@@ -510,6 +614,7 @@ export type Database = {
           web_permission_expires_at: string | null
           web_permission_hash: string | null
         }
+        ComputedFields: never
         Insert: {
           client_kind?: string | null
           client_version?: string | null
@@ -525,6 +630,7 @@ export type Database = {
           pin_locked_until?: string | null
           results_pin_hash?: string | null
           roster_id?: string | null
+          school_id?: string
           section: string
           session_seen_at?: string | null
           session_token?: string | null
@@ -549,6 +655,7 @@ export type Database = {
           pin_locked_until?: string | null
           results_pin_hash?: string | null
           roster_id?: string | null
+          school_id?: string
           section?: string
           session_seen_at?: string | null
           session_token?: string | null
@@ -566,18 +673,28 @@ export type Database = {
             referencedRelation: "school_roster"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "registered_students_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
         ]
       }
       round_results: {
         Row: {
           round: number
+          school_id: string
           score_pct: number
           student_code: string
           subject: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           round: number
+          school_id?: string
           score_pct: number
           student_code: string
           subject: string
@@ -585,12 +702,21 @@ export type Database = {
         }
         Update: {
           round?: number
+          school_id?: string
           score_pct?: number
           student_code?: string
           subject?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "round_results_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       school_roster: {
         Row: {
@@ -600,10 +726,12 @@ export type Database = {
           grade: string
           id: string
           kind: string
+          school_id: string
           section: string
           stream: string
           subjects: string[]
         }
+        ComputedFields: never
         Insert: {
           batch?: string
           full_name: string
@@ -611,6 +739,7 @@ export type Database = {
           grade?: string
           id: string
           kind: string
+          school_id?: string
           section?: string
           stream: string
           subjects?: string[]
@@ -622,9 +751,49 @@ export type Database = {
           grade?: string
           id?: string
           kind?: string
+          school_id?: string
           section?: string
           stream?: string
           subjects?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_roster_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      schools: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          logo_path: string | null
+          name: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          logo_path?: string | null
+          name: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          logo_path?: string | null
+          name?: string
+          status?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -632,40 +801,63 @@ export type Database = {
         Row: {
           passcode: string
           role: string
+          school_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           passcode: string
           role: string
+          school_id?: string
           updated_at?: string
         }
         Update: {
           passcode?: string
           role?: string
+          school_id?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "staff_credentials_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       teacher_test_marks: {
         Row: {
           mark: number
+          school_id: string
           student_code: string
           test_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           mark: number
+          school_id?: string
           student_code: string
           test_id: string
           updated_at?: string
         }
         Update: {
           mark?: number
+          school_id?: string
           student_code?: string
           test_id?: string
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "teacher_test_marks_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "teacher_test_marks_student_code_fkey"
             columns: ["student_code"]
@@ -687,15 +879,18 @@ export type Database = {
           created_at: string
           id: string
           max_marks: number
+          school_id: string
           stream: string
           subject: string
           teacher_id: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           max_marks?: number
+          school_id?: string
           stream: string
           subject: string
           teacher_id: string
@@ -705,12 +900,21 @@ export type Database = {
           created_at?: string
           id?: string
           max_marks?: number
+          school_id?: string
           stream?: string
           subject?: string
           teacher_id?: string
           title?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "teacher_tests_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       telegram_broadcasts: {
         Row: {
@@ -720,8 +924,10 @@ export type Database = {
           id: string
           kind: string
           message: string
+          school_id: string
           sent: number
         }
+        ComputedFields: never
         Insert: {
           audience: string
           created_at?: string
@@ -729,6 +935,7 @@ export type Database = {
           id?: string
           kind?: string
           message: string
+          school_id?: string
           sent?: number
         }
         Update: {
@@ -738,9 +945,18 @@ export type Database = {
           id?: string
           kind?: string
           message?: string
+          school_id?: string
           sent?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "telegram_broadcasts_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       telegram_messages: {
         Row: {
@@ -751,9 +967,11 @@ export type Database = {
           handled_at: string | null
           id: string
           kind: string
+          school_id: string
           text: string | null
           update_id: number | null
         }
+        ComputedFields: never
         Insert: {
           chat_id: number
           created_at?: string
@@ -762,6 +980,7 @@ export type Database = {
           handled_at?: string | null
           id?: string
           kind?: string
+          school_id?: string
           text?: string | null
           update_id?: number | null
         }
@@ -773,10 +992,19 @@ export type Database = {
           handled_at?: string | null
           id?: string
           kind?: string
+          school_id?: string
           text?: string | null
           update_id?: number | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "telegram_messages_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       telegram_settings: {
         Row: {
@@ -791,9 +1019,11 @@ export type Database = {
           notify_results: boolean
           portal_url: string
           results_enabled: boolean
+          school_id: string
           updated_at: string
           welcome_message: string
         }
+        ComputedFields: never
         Insert: {
           bot_enabled?: boolean
           help_message?: string
@@ -806,6 +1036,7 @@ export type Database = {
           notify_results?: boolean
           portal_url?: string
           results_enabled?: boolean
+          school_id?: string
           updated_at?: string
           welcome_message?: string
         }
@@ -821,10 +1052,19 @@ export type Database = {
           notify_results?: boolean
           portal_url?: string
           results_enabled?: boolean
+          school_id?: string
           updated_at?: string
           welcome_message?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "telegram_settings_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       telegram_users: {
         Row: {
@@ -839,13 +1079,15 @@ export type Database = {
           linked_at: string | null
           pin_failures: number
           pin_locked_until: string | null
+          school_id: string
           started_at: string
           state: string
-          state_data: Json
+          state_data: NonNullable<Json>
           student_code: string | null
           telegram_user_id: number | null
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           blocked?: boolean
           chat_id: number
@@ -858,9 +1100,10 @@ export type Database = {
           linked_at?: string | null
           pin_failures?: number
           pin_locked_until?: string | null
+          school_id?: string
           started_at?: string
           state?: string
-          state_data?: Json
+          state_data?: NonNullable<Json>
           student_code?: string | null
           telegram_user_id?: number | null
           username?: string | null
@@ -877,14 +1120,23 @@ export type Database = {
           linked_at?: string | null
           pin_failures?: number
           pin_locked_until?: string | null
+          school_id?: string
           started_at?: string
           state?: string
-          state_data?: Json
+          state_data?: NonNullable<Json>
           student_code?: string | null
           telegram_user_id?: number | null
           username?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "telegram_users_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -895,7 +1147,10 @@ export type Database = {
         Args: { new_name: string; person_id: string; person_target: string }
         Returns: undefined
       }
-      apply_exam_schedule: { Args: never; Returns: undefined }
+      apply_exam_schedule: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       award_question_marks: {
         Args: {
           p_bank: string
@@ -910,7 +1165,12 @@ export type Database = {
         Returns: undefined
       }
       exam_everyone_finished: {
-        Args: { s: Database["public"]["Tables"]["exam_settings"]["Row"] }
+        Args: {
+          s: Omit<
+            Database["public"]["Tables"]["exam_settings"]["Row"],
+            Database["public"]["Tables"]["exam_settings"]["ComputedFields"]
+          >
+        }
         Returns: boolean
       }
       extend_exam_minutes: { Args: { p_minutes: number }; Returns: undefined }

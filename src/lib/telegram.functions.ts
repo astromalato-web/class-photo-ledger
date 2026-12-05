@@ -28,6 +28,8 @@ async function checkPasscode(p: string) {
 }
 
 async function admin() {
+  const { requireLegacySchool } = await import("@/lib/schools.server");
+  requireLegacySchool();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }

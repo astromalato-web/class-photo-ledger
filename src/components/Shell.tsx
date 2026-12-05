@@ -5,6 +5,7 @@ import { APP_DOWNLOAD_PATH } from "@/lib/telegram-bot";
 import { CURRENT_APP_VERSION, detectOutdatedApp, isInstalledApp, isIosDevice } from "@/lib/telegram-webview";
 import { usePublicState } from "@/lib/live";
 import { isPageVisible } from "@/lib/admin-rules";
+import { useSchool } from "@/components/SchoolContext";
 
 const roles = [
   { to: "/director", label: "Director", icon: Crown },
@@ -166,19 +167,20 @@ export function OfflineNotice() {
 }
 
 export function Shell({ children, title, subtitle, help = false }: { children: ReactNode; title: string; subtitle: string; help?: boolean }) {
+  const school = useSchool();
   const { data } = usePublicState();
   const live = !!data?.examLive;
   const published = !!data?.resultsPublished;
   const shownRoles = visibleRoles(roles, data?.hiddenStaffRoles);
   return (
     <div className="relative min-h-screen">
-      <img src="/school-logo.jpg" alt="" aria-hidden className="pointer-events-none fixed left-1/2 top-1/2 -z-0 w-[560px] max-w-[80vw] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-[0.05]" />
+      {school?.logo_path && <img src={school.logo_path} alt="" aria-hidden className="pointer-events-none fixed left-1/2 top-1/2 -z-0 w-[560px] max-w-[80vw] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-[0.05]" />}
       <header className="header-premium z-30 backdrop-blur-xl md:sticky md:top-0">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:px-4 sm:py-3">
           <Link to="/" className="flex min-w-0 items-center gap-3">
-            <span className="logo-ring shrink-0"><img src="/school-logo.jpg" alt="Burka Harbu logo" className="block h-9 w-9 rounded-full sm:h-11 sm:w-11" /></span>
+            {school?.logo_path && <span className="logo-ring shrink-0"><img src={school.logo_path} alt={`${school.name} logo`} className="block h-9 w-9 rounded-full sm:h-11 sm:w-11" /></span>}
             <div className="min-w-0 leading-tight">
-              <div className="text-premium truncate font-display text-sm font-bold sm:text-base">Burka Harbu Special Secondary School</div>
+              <div className="text-premium truncate font-display text-sm font-bold sm:text-base">{school?.name ?? "Holeta School Exam Portal"}</div>
               <div className="flex items-center gap-1.5 truncate text-xs text-muted-foreground"><BadgeCheck className="h-3.5 w-3.5 shrink-0 text-accent" />Grade 12 National Exam Platform</div>
             </div>
           </Link>
@@ -191,6 +193,7 @@ export function Shell({ children, title, subtitle, help = false }: { children: R
             ))}
           </nav>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Link to="/schools" className="shrink-0 text-primary">{school?.code} · Change school</Link>
             <span className="status-pill"><span className={live ? "dot-live" : "dot-off"} /> Exam {live ? "Live" : "Locked"}</span>
             <span className="status-pill"><span className={published ? "dot-live" : "dot-off"} /> Results {published ? "Out" : "Hidden"}</span>
           </div>

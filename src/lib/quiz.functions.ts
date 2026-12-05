@@ -9,6 +9,8 @@ import { canTakeQuiz, classLabel, quizScore, QUIZ_EXTEND_MINUTES, quizShouldBloc
 import { teacher, student, requireExamDevice, figureLinks, validateRoomEntry, type Question } from "@/lib/exam.functions";
 
 async function admin() {
+  const { requireLegacySchool } = await import("@/lib/schools.server");
+  requireLegacySchool();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }

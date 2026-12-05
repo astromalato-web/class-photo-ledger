@@ -5,6 +5,8 @@ import { classLabel, quizScore } from "@/lib/quiz-rules";
 import { teacher, type Question } from "@/lib/exam.functions";
 
 async function admin() {
+  const { requireLegacySchool } = await import("@/lib/schools.server");
+  requireLegacySchool();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }

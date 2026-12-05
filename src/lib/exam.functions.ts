@@ -8,6 +8,8 @@ import { requireAdminPin } from "@/lib/identity";
 import { FIGURE_PATH, MAX_GIVEN, MAX_OPTION, MAX_PASSAGE, MAX_TEXT, MAX_PAPER_PAGES, groupByPassage, bankSaveProblem } from "@/lib/paper";
 
 async function admin() {
+  const { requireLegacySchool } = await import("@/lib/schools.server");
+  requireLegacySchool();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }

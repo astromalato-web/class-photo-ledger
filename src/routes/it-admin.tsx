@@ -1,10 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { KeyRound, LockKeyhole } from "lucide-react";
 import { Shell, Btn } from "@/components/Shell";
 import { RegisteredStudents } from "@/components/RegisteredStudents";
 import { adminDirectory } from "@/lib/students.functions";
+import { SchoolRegistry } from "@/components/SchoolRegistry";
+import { useSchool } from "@/components/SchoolContext";
 
 export const Route = createFileRoute("/it-admin")({
   head: () => ({ meta: [
@@ -19,6 +21,7 @@ export const Route = createFileRoute("/it-admin")({
 
 type Directory = Awaited<ReturnType<typeof adminDirectory>>;
 function ITAdmin() {
+  const school = useSchool();
   const load = useServerFn(adminDirectory);
   const [pin, setPin] = useState("");
   const [verifiedPin, setVerifiedPin] = useState<string | null>(null);
@@ -26,8 +29,8 @@ function ITAdmin() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lock = () => { setDirectory(null); setVerifiedPin(null); setPin(""); setError(""); };
-  return <Shell title="IT Admin" subtitle="Burka Harbu Exam Portal">
-    {directory && verifiedPin ? <RegisteredStudents passcode={verifiedPin} initial={directory} onLock={lock} /> :
+  return <Shell title="IT Admin" subtitle={`${school?.name ?? "School"} · Exam Portal`}>
+    {directory && verifiedPin ? <><Suspense fallback={<p className="py-4 text-muted-foreground">Loading schools…</p>}><SchoolRegistry passcode={verifiedPin} /></Suspense><RegisteredStudents passcode={verifiedPin} initial={directory} onLock={lock} /></> :
       <form className="tile mx-auto max-w-sm space-y-4" onSubmit={async (e) => {
         e.preventDefault(); setBusy(true); setError("");
         try { const data = await load({ data: { passcode: pin } }); setDirectory(data); setVerifiedPin(pin); setPin(""); }

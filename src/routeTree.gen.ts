@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DirectorRouteImport } from './routes/director'
 import { Route as ItAdminRouteImport } from './routes/it-admin'
+import { Route as SchoolsRouteImport } from './routes/schools'
 import { Route as StudentRouteImport } from './routes/student'
 import { Route as TeacherRouteImport } from './routes/teacher'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram/webhook'
@@ -29,6 +30,11 @@ const DirectorRoute = DirectorRouteImport.update({
 const ItAdminRoute = ItAdminRouteImport.update({
   id: '/it-admin',
   path: '/it-admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SchoolsRoute = SchoolsRouteImport.update({
+  id: '/schools',
+  path: '/schools',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StudentRoute = StudentRouteImport.update({
@@ -52,6 +58,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/director': typeof DirectorRoute
   '/it-admin': typeof ItAdminRoute
+  '/schools': typeof SchoolsRoute
   '/student': typeof StudentRoute
   '/teacher': typeof TeacherRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
@@ -60,6 +67,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/director': typeof DirectorRoute
   '/it-admin': typeof ItAdminRoute
+  '/schools': typeof SchoolsRoute
   '/student': typeof StudentRoute
   '/teacher': typeof TeacherRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
@@ -69,6 +77,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/director': typeof DirectorRoute
   '/it-admin': typeof ItAdminRoute
+  '/schools': typeof SchoolsRoute
   '/student': typeof StudentRoute
   '/teacher': typeof TeacherRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
@@ -79,6 +88,7 @@ export interface FileRouteTypes {
     | '/'
     | '/director'
     | '/it-admin'
+    | '/schools'
     | '/student'
     | '/teacher'
     | '/api/public/telegram/webhook'
@@ -87,6 +97,7 @@ export interface FileRouteTypes {
     | '/'
     | '/director'
     | '/it-admin'
+    | '/schools'
     | '/student'
     | '/teacher'
     | '/api/public/telegram/webhook'
@@ -95,6 +106,7 @@ export interface FileRouteTypes {
     | '/'
     | '/director'
     | '/it-admin'
+    | '/schools'
     | '/student'
     | '/teacher'
     | '/api/public/telegram/webhook'
@@ -104,6 +116,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DirectorRoute: typeof DirectorRoute
   ItAdminRoute: typeof ItAdminRoute
+  SchoolsRoute: typeof SchoolsRoute
   StudentRoute: typeof StudentRoute
   TeacherRoute: typeof TeacherRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
@@ -130,6 +143,13 @@ declare module '@tanstack/react-router' {
       path: '/it-admin'
       fullPath: '/it-admin'
       preLoaderRoute: typeof ItAdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/schools': {
+      id: '/schools'
+      path: '/schools'
+      fullPath: '/schools'
+      preLoaderRoute: typeof SchoolsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/student': {
@@ -160,6 +180,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DirectorRoute: DirectorRoute,
   ItAdminRoute: ItAdminRoute,
+  SchoolsRoute: SchoolsRoute,
   StudentRoute: StudentRoute,
   TeacherRoute: TeacherRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
