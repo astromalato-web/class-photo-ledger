@@ -29,3 +29,8 @@
 - [x] Verify preservation, access boundaries, school selection and existing regression tests
 
 This foundation does not activate additional schools: school-specific credentials, composite identities, private media ownership and all exam-control RPCs must be isolated before a future activation release.
+
+## School configuration
+- [ ] Add Configure School with saved staff setup status and school-specific administrator, director and teacher passwords
+- [ ] Protect configuration with existing IT Admin approval; store only password hashes separately from live legacy credentials
+- [ ] Verify save/reopen, school isolation, unchanged existing access and clearly locked activation

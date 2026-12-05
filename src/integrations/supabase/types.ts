@@ -766,6 +766,42 @@ export type Database = {
           },
         ]
       }
+      school_staff_setup: {
+        Row: {
+          full_name: string
+          password_hash: string
+          role: string
+          school_id: string
+          staff_key: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          full_name?: string
+          password_hash: string
+          role: string
+          school_id: string
+          staff_key: string
+          updated_at?: string
+        }
+        Update: {
+          full_name?: string
+          password_hash?: string
+          role?: string
+          school_id?: string
+          staff_key?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_staff_setup_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       schools: {
         Row: {
           code: string
