@@ -29,7 +29,7 @@ export const saveSchoolStaffSetup = createServerOnlyFn(async (input: z.infer<typ
   const sb = await setupAccess(input);
   const secret = process.env["SUPABASE_SERVICE_ROLE_KEY"];
   if (!secret || !(await verifyCapability(secret, input.approval, "configure-school", input.schoolId))) throw new Error("School setup approval expired. Please try again.");
-  const passwordHash = await hashSchoolPassword(input.staff.password);
+  const passwordHash = await hashSchoolPassword(input.staff.password, secret);
   const { error } = await sb.from("school_staff_setup").upsert({
     school_id: input.schoolId,
     role: input.staff.role,

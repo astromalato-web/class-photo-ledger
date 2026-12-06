@@ -1,0 +1,3 @@
+ALTER TABLE public.school_staff_setup DROP CONSTRAINT school_staff_setup_password_hash_check;
+ALTER TABLE public.school_staff_setup ADD CONSTRAINT school_staff_setup_password_hash_check CHECK (password_hash LIKE 'hmac-sha256-pbkdf2$100000$%');
+COMMENT ON COLUMN public.school_staff_setup.password_hash IS 'Versioned PBKDF2-SHA256 hash of HMAC-SHA256(password, server secret), with random salt and 100000 iterations compatible with hosted Workers. Never return to clients.';

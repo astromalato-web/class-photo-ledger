@@ -36,6 +36,13 @@
       "when": 1796483295368,
       "tag": "0004_pending_school_staff_setup",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796522808027,
+      "tag": "0005_edge_compatible_school_password_hashes",
+      "breakpoints": true
     }
   ]
 }
